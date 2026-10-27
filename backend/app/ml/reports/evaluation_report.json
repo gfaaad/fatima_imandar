@@ -1,0 +1,118 @@
+{
+  "metadata": {
+    "model_version": "1.0.0",
+    "champion_algorithm": "HistGradientBoostingRegressor",
+    "target_variable": "readiness_score",
+    "target_strategy": "Surrogate Rule-Based Approximation (Teacher-Student)",
+    "trained_at": "2026-10-25T21:01:20.164296Z",
+    "random_seed": 42,
+    "training_samples": 1440,
+    "test_samples": 360,
+    "hyperparameters": {
+      "max_iter": 100,
+      "max_depth": 8,
+      "random_state": 42
+    },
+    "features": [
+      "expansion_budget_usd",
+      "current_employees",
+      "annual_revenue_usd",
+      "total_foreign_workers",
+      "total_local_workers",
+      "timeline_months",
+      "weights_market",
+      "weights_cost",
+      "weights_labour",
+      "weights_regulatory",
+      "weights_risk",
+      "weights_business_environment",
+      "gdp_per_capita_usd",
+      "corporate_tax_rate",
+      "ease_of_business_score",
+      "industry",
+      "business_model",
+      "company_size",
+      "target_country_code",
+      "primary_objective",
+      "dominant_work_mode"
+    ],
+    "metrics": {
+      "mae": 1.0788,
+      "rmse": 1.4141,
+      "r2_score": 0.9237
+    },
+    "baseline_metrics": {
+      "mae": 4.0281,
+      "rmse": 5.1521,
+      "r2_score": -0.0122
+    },
+    "improvements": {
+      "mae_reduction": 2.9493,
+      "rmse_reduction": 3.738,
+      "r2_delta": 0.936
+    },
+    "cv_rmse_5fold": 1.5006,
+    "top_feature_importances": [
+      {
+        "feature": "gdp_per_capita_usd",
+        "importance_weight": 3.9595
+      },
+      {
+        "feature": "expansion_budget_usd",
+        "importance_weight": 2.2034
+      },
+      {
+        "feature": "industry",
+        "importance_weight": 1.0405
+      },
+      {
+        "feature": "current_employees",
+        "importance_weight": 0.8639
+      },
+      {
+        "feature": "total_foreign_workers",
+        "importance_weight": 0.733
+      },
+      {
+        "feature": "total_local_workers",
+        "importance_weight": 0.5107
+      },
+      {
+        "feature": "weights_risk",
+        "importance_weight": 0.1271
+      },
+      {
+        "feature": "weights_cost",
+        "importance_weight": 0.1267
+      },
+      {
+        "feature": "annual_revenue_usd",
+        "importance_weight": 0.0461
+      },
+      {
+        "feature": "weights_regulatory",
+        "importance_weight": 0.0459
+      }
+    ],
+    "data_source": "Surrogate Teacher Dataset (Generated via exact ARGUS scoring rules)"
+  },
+  "all_candidates": {
+    "BaselineDummy": {
+      "mae": 4.0281,
+      "rmse": 5.1521,
+      "r2_score": -0.0122
+    },
+    "RandomForest": {
+      "cv_rmse": 1.6574,
+      "mae": 1.2097,
+      "rmse": 1.6567,
+      "r2_score": 0.8953
+    },
+    "HistGradientBoosting": {
+      "cv_rmse": 1.5006,
+      "mae": 1.0788,
+      "rmse": 1.4141,
+      "r2_score": 0.9237
+    }
+  }
+}

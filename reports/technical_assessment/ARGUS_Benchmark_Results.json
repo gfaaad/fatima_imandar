@@ -1,0 +1,93 @@
+{
+  "benchmark_metadata": {
+    "timestamp": "2026-10-27T14:06:54Z",
+    "environment": {
+      "python_version": "3.13.9",
+      "python_compiler": "MSC v.1929 64 bit (AMD64)",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "machine": "AMD64",
+      "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "os": "Windows",
+      "os_release": "11",
+      "scikit_learn_version": "1.9.1",
+      "chromadb_version": "1.5.9",
+      "sentence_transformers_version": "6.2.0",
+      "torch_version": "2.14.1+cpu"
+    },
+    "warmup_iterations": 30,
+    "external_api_requests": 0,
+    "external_api_policy": "Zero network requests (pure local deterministic, ML inference & vector store retrieval)",
+    "database_queries": 0,
+    "cache_hits_tested": "In-memory model & embedding caching",
+    "benchmark_errors_before_correction": 0,
+    "benchmark_errors_after_correction": 0,
+    "process_memory_initial_rss_mb": 109.38,
+    "process_memory_peak_rss_mb": 601.83,
+    "cpu_utilization": "Not measured (Single process local execution)",
+    "gpu_utilization": "Not applicable (CPU-bound inference on x86_64)"
+  },
+  "aggregate_summary": {
+    "total_evaluations_performed": 950,
+    "total_processing_time_sec": 5.4903,
+    "average_processing_time_per_eval_ms": 5.7764,
+    "median_latency_ms": 6.806,
+    "p95_latency_ms": 11.0645,
+    "overall_throughput_ops_per_sec": 173.03
+  },
+  "workloads": {
+    "rule_based_teacher_scoring": {
+      "count": 300,
+      "total_ms": 1.685,
+      "mean_ms": 0.0056,
+      "median_ms": 0.0052,
+      "p95_ms": 0.0065,
+      "p99_ms": 0.0168,
+      "min_ms": 0.0048,
+      "max_ms": 0.0332,
+      "throughput_ops_per_sec": 178009.85
+    },
+    "scikit_learn_raw_inference": {
+      "count": 300,
+      "total_ms": 2346.227,
+      "mean_ms": 7.8208,
+      "median_ms": 6.7394,
+      "p95_ms": 9.371,
+      "p99_ms": 10.6438,
+      "min_ms": 5.2154,
+      "max_ms": 225.6878,
+      "throughput_ops_per_sec": 127.86
+    },
+    "full_ml_prediction_service": {
+      "count": 300,
+      "total_ms": 2493.594,
+      "mean_ms": 8.312,
+      "median_ms": 7.9247,
+      "p95_ms": 11.186,
+      "p99_ms": 11.856,
+      "min_ms": 6.4452,
+      "max_ms": 12.9496,
+      "throughput_ops_per_sec": 120.31
+    },
+    "local_rag_vector_retrieval": {
+      "count": 50,
+      "total_ms": 646.04,
+      "mean_ms": 12.9208,
+      "median_ms": 11.0561,
+      "p95_ms": 13.1654,
+      "p99_ms": 59.074,
+      "min_ms": 8.7838,
+      "max_ms": 102.5656,
+      "throughput_ops_per_sec": 77.39
+    }
+  },
+  "country_coverage": {
+    "supported_destination_countries": [
+      "SG",
+      "AE",
+      "DE"
+    ],
+    "count": 3,
+    "rag_knowledge_document": "RAG/documents/Singapore_Regulatory_Guide.txt",
+    "rag_chunks_indexed": 40
+  }
+}

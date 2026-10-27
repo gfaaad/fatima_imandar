@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePlan } from '../../context/PlanContext';
 import type {
   ExpansionObjective,
@@ -20,6 +20,7 @@ import {
   Trash2,
   AlertTriangle,
   Sparkles,
+  Info,
 } from 'lucide-react';
 
 const WORKFORCE_CATEGORIES: { category: RoleCategory; description: string }[] = [
@@ -66,7 +67,7 @@ const OBJECTIVE_OPTIONS: ExpansionObjective[] = [
 ];
 
 export const OnboardingWizard: React.FC = () => {
-  const { activePlan, updatePlan, setActiveView } = usePlan();
+  const { activePlan, updatePlan, savePlanToApi, setActiveView } = usePlan();
   const [step, setStep] = useState<number>(1);
 
   // Form State
@@ -83,6 +84,16 @@ export const OnboardingWizard: React.FC = () => {
       risk: 5,
     }
   );
+
+  // Populate form fields whenever the active plan changes
+  useEffect(() => {
+    setProfile(activePlan.profile);
+    setObjectives(activePlan.objectives);
+    setWorkforce(activePlan.workforce);
+    if (activePlan.factorWeights) {
+      setFactorWeights(activePlan.factorWeights);
+    }
+  }, [activePlan]);
 
   // Role builder state
   const [selectedCategory, setSelectedCategory] = useState<RoleCategory>('Software / IT');
@@ -124,12 +135,14 @@ export const OnboardingWizard: React.FC = () => {
 
   const weightsValidation = FactorService.validateWeights(factorWeights);
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     const usdBudget = Math.round(
       CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'USD')
     );
 
-    updatePlan({
+    const generatedPlan = {
+      ...activePlan,
+      name: `${profile.name} Expansion Plan`,
       profile: {
         ...profile,
         expansionBudgetUSD: usdBudget,
@@ -137,8 +150,10 @@ export const OnboardingWizard: React.FC = () => {
       objectives,
       workforce,
       factorWeights: FactorService.normalizeWeights(factorWeights),
-    });
+    };
 
+    updatePlan(generatedPlan);
+    await savePlanToApi(generatedPlan);
     setActiveView('overview');
   };
 
@@ -752,50 +767,79 @@ export const OnboardingWizard: React.FC = () => {
               padding: '20px',
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase', marginBottom: '12px' }}>
-              REAL-TIME TARGET CURRENCY EQUIVALENTS
+            <div className="flex-between" style={{ marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                LIVE TARGET CURRENCY EQUIVALENTS (EUROPEAN CENTRAL BANK BENCHMARK)
+              </div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                Rate Date: <strong>{CurrencyService.getFxMetadata().date}</strong> • Base: <strong>{profile.homeCurrency}</strong>
+              </div>
             </div>
 
             <div className="grid-4" style={{ gap: '12px' }}>
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px' }}>
+              {/* USD Card */}
+              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>USD Equivalent (Base)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }} className="text-mono">
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="text-mono">
                   {CurrencyService.format(
                     CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'USD'),
                     'USD'
                   )}
                 </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'USD')).toFixed(5)} USD
+                </div>
               </div>
 
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px' }}>
+              {/* SGD Card */}
+              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Singapore Dollar (SGD)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-blue)' }} className="text-mono">
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-blue)', marginTop: '2px' }} className="text-mono">
                   {CurrencyService.format(
                     CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'SGD'),
                     'SGD'
                   )}
                 </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'SGD')).toFixed(5)} SGD
+                </div>
               </div>
 
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px' }}>
+              {/* AED Card */}
+              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>UAE Dirham (AED)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-green)' }} className="text-mono">
+                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-green)', marginTop: '2px' }} className="text-mono">
                   {CurrencyService.format(
                     CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'AED'),
                     'AED'
                   )}
                 </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'AED')).toFixed(5)} AED (Pegged)
+                </div>
               </div>
 
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px' }}>
+              {/* EUR Card */}
+              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Euro (EUR)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: '#6366f1' }} className="text-mono">
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#6366f1', marginTop: '2px' }} className="text-mono">
                   {CurrencyService.format(
                     CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'EUR'),
                     'EUR'
                   )}
                 </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'EUR')).toFixed(5)} EUR
+                </div>
               </div>
+            </div>
+
+            {/* Disclaimer Note */}
+            <div style={{ marginTop: '12px', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Info size={13} style={{ flexShrink: 0 }} />
+              <span>
+                <strong>Planning Reference Only:</strong> {CurrencyService.getFxMetadata().disclaimer} Sourced from {CurrencyService.getFxMetadata().source}.
+              </span>
             </div>
           </div>
         </div>

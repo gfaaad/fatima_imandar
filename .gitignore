@@ -1,0 +1,60 @@
+# Environment Variables - NEVER commit secret credentials
+.env
+.env.*
+!.env.example
+*.env
+**/.env
+**/.env.*
+!**/.env.example
+
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Database / Local Vector Storage
+chroma_db/
+*.sqlite
+*.sqlite3
+*.db
+
+# Node / Frontend Artifacts
+node_modules/
+front_end/node_modules/
+dist/
+front_end/dist/
+dist-ssr/
+*.local
+
+# IDE & Editor Configurations
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*.suo
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Large World Development Indicators source files
+datasets/world_development_indicators/wdi-csv-zip-57-mb-/WDIData.csv
+datasets/world_development_indicators/wdi-excel-zip-59-mb-/WDIEXCEL.xlsx

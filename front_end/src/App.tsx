@@ -1,7 +1,8 @@
 import React from 'react';
 import { PlanProvider, usePlan } from './context/PlanContext';
-import { Sidebar } from './components/common/Sidebar';
-import { Topbar } from './components/common/Topbar';
+import { GlobalNavbar } from './components/navigation/GlobalNavbar';
+import { SubNav } from './components/navigation/SubNav';
+import { GlobalFooter } from './components/navigation/GlobalFooter';
 import { LandingPage } from './components/landing/LandingPage';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
 import { FactorsView } from './components/factors/FactorsView';
@@ -26,38 +27,37 @@ import { SavedPlansModal } from './components/plans/SavedPlansModal';
 const AppContent: React.FC = () => {
   const { activeView } = usePlan();
 
-  if (activeView === 'landing') {
-    return <LandingPage />;
-  }
-
   return (
-    <div className="app-layout">
-      {/* Sidebar Global Nav */}
-      <Sidebar />
+    <div className="app-shell">
+      {/* Universal Top Horizontal Navigation */}
+      <GlobalNavbar />
 
-      {/* Main Content Area */}
-      <div className="main-wrapper">
-        <Topbar />
+      {/* Secondary Horizontal Sub-Nav for Inner Expansion Modules */}
+      <SubNav />
 
-        <main className="content-container">
-          {activeView === 'overview' && <DashboardOverview />}
-          {activeView === 'onboarding' && <OnboardingWizard />}
-          {activeView === 'factors' && <FactorsView />}
-          {activeView === 'explorer' && <CountryExplorer />}
-          {activeView === 'comparison' && <CountryComparisonView />}
-          {activeView === 'costs' && <CostsView />}
-          {activeView === 'labour' && <LabourView />}
-          {activeView === 'tax' && <TaxView />}
-          {activeView === 'regulations' && <RegulationsView />}
-          {activeView === 'competitors' && <CompetitorLandscapeView />}
-          {activeView === 'market' && <MarketView />}
-          {activeView === 'risk' && <RiskView />}
-          {activeView === 'simulator' && <ScenarioSimulatorView />}
-          {activeView === 'roadmap' && <RoadmapView />}
-          {activeView === 'documents' && <DocumentsView />}
-          {activeView === 'reports' && <ReportView />}
-        </main>
-      </div>
+      {/* Main View Canvas */}
+      <main className={`app-main-canvas ${activeView === 'landing' ? 'landing-canvas' : 'tool-canvas'}`}>
+        {activeView === 'landing' && <LandingPage />}
+        {activeView === 'overview' && <DashboardOverview />}
+        {activeView === 'onboarding' && <OnboardingWizard />}
+        {activeView === 'factors' && <FactorsView />}
+        {activeView === 'explorer' && <CountryExplorer />}
+        {activeView === 'comparison' && <CountryComparisonView />}
+        {activeView === 'costs' && <CostsView />}
+        {activeView === 'labour' && <LabourView />}
+        {activeView === 'tax' && <TaxView />}
+        {activeView === 'regulations' && <RegulationsView />}
+        {activeView === 'competitors' && <CompetitorLandscapeView />}
+        {activeView === 'market' && <MarketView />}
+        {activeView === 'risk' && <RiskView />}
+        {activeView === 'simulator' && <ScenarioSimulatorView />}
+        {activeView === 'roadmap' && <RoadmapView />}
+        {activeView === 'documents' && <DocumentsView />}
+        {activeView === 'reports' && <ReportView />}
+      </main>
+
+      {/* Universal Institutional Footer */}
+      <GlobalFooter />
 
       {/* Slide-over & Modal Overlays */}
       <AIAssistantDrawer />

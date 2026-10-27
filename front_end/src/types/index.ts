@@ -299,6 +299,7 @@ export interface CountryMasterData {
 export interface ExpansionPlan {
   id: string;
   name: string;
+  companyId?: string;
   createdAt: string;
   updatedAt: string;
   profile: StartupProfile;
@@ -310,6 +311,19 @@ export interface ExpansionPlan {
   selectedCountries: string[];
   targetCountryCode: string;
   completedChecklistIds: string[];
+}
+
+export interface CompanyRecord {
+  id: string;
+  name: string;
+  headquarters_country: string;
+  current_country: string;
+  industry: string;
+  business_scale?: string;
+  company_size?: string;
+  expansion_objective?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface RoadmapStep {

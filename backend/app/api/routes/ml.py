@@ -1,0 +1,134 @@
+"""FastAPI routes for ARGUS Machine Learning Readiness Prediction and Model Inspection.
+
+Provides versioned endpoints:
+- POST /api/v1/ml/readiness-prediction: Generates ML-assisted readiness scores with disclosures.
+- GET  /api/v1/ml/model-info: Returns champion model metadata, training configuration, and test metrics.
+- GET  /api/v1/ml/dataset-audit: Returns the latest Kaggle dataset discovery and quality audit.
+"""
+
+import json
+import logging
+from typing import Any, Dict
+from fastapi import APIRouter, HTTPException, status
+
+from app.ml.config import (
+    CANONICAL_COUNTRIES,
+    DATASET_AUDIT_PATH,
+    MODEL_ARTIFACT_PATH,
+)
+from app.ml.data_loader import discover_and_audit_datasets
+from app.ml.model_registry import get_model_metadata, is_model_available
+from app.ml.predict import predict_readiness
+from app.ml.schemas import (
+    DatasetAuditResponse,
+    MlPredictionResponse,
+    MlProfileRequest,
+    ModelMetadataResponse,
+)
+
+logger = logging.getLogger("argus.api.ml")
+
+router = APIRouter(prefix="/ml", tags=["Machine Learning"])
+
+
+@router.post(
+    "/readiness-prediction",
+    response_model=MlPredictionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate ML Expansion Readiness Score",
+    description="Predicts continuous regulatory expansion readiness score (0-100) using a trained surrogate regressor.",
+)
+def predict_ml_readiness(payload: MlProfileRequest) -> MlPredictionResponse:
+    """Predict expansion readiness score with explainability and surrogate disclosures."""
+    if not is_model_available():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ML model artifact is currently unavailable. Please run training pipeline first.",
+        )
+
+    # Convert request model to profile dictionary
+    profile_dict: Dict[str, Any] = {
+        "industry": payload.industry,
+        "business_model": payload.business_model,
+        "current_employees": payload.team_size,
+        "team_size": payload.team_size,
+        "annual_revenue_usd": payload.annual_revenue,
+        "expansion_budget_usd": payload.budget,
+        "budget": payload.budget,
+        "timeline_months": payload.timeline_months,
+        "primary_objective": payload.strategic_goals or "market_expansion",
+        "factor_weights": payload.weights,
+    }
+
+    try:
+        prediction = predict_readiness(
+            profile=profile_dict,
+            country=payload.country,
+            weights=payload.weights,
+        )
+        return MlPredictionResponse(**prediction)
+    except ValueError as val_err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(val_err),
+        )
+    except RuntimeError as run_err:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Inference pipeline error: {run_err}",
+        )
+    except Exception as exc:
+        logger.error(f"Unexpected prediction failure: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred during score prediction.",
+        )
+
+
+@router.get(
+    "/model-info",
+    response_model=ModelMetadataResponse,
+    summary="Get ML Model Metadata & Metrics",
+    description="Inspects active model parameters, cross-validation metrics, and architecture details.",
+)
+def get_model_info() -> ModelMetadataResponse:
+    """Retrieve metadata, parameters, and held-out test metrics of the active champion model."""
+    metadata = get_model_metadata()
+    if not metadata:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No trained model metadata found. Model may not have been trained yet.",
+        )
+
+    return ModelMetadataResponse(
+        model_name=metadata.get("model_name", "HistGradientBoostingRegressor"),
+        model_version=metadata.get("model_version", "1.0.0"),
+        trained_at=metadata.get("trained_at", "N/A"),
+        features=metadata.get("features", []),
+        training_samples=metadata.get("training_samples", 0),
+        test_samples=metadata.get("test_samples", 0),
+        test_metrics=metadata.get("test_metrics", {}),
+        surrogate_teacher=metadata.get("surrogate_teacher", "ARGUS 6-Pillar Deterministic Scoring Engine"),
+        disclaimer=metadata.get(
+            "disclaimer",
+            "Surrogate approximation of ARGUS deterministic rules; not empirical commercial venture outcome.",
+        ),
+    )
+
+
+@router.get(
+    "/dataset-audit",
+    response_model=DatasetAuditResponse,
+    summary="Inspect Dataset Discovery & Quality Audit",
+    description="Scans dataset directory and returns discovery audit, coverage status, and recommendations.",
+)
+def get_dataset_audit() -> DatasetAuditResponse:
+    """Scan and audit datasets in D:\\EDI_Ty\\dataset."""
+    audit_data = discover_and_audit_datasets()
+    return DatasetAuditResponse(
+        status=audit_data.get("status", "scanned"),
+        datasets_detected=audit_data.get("datasets_detected", 0),
+        country_coverage=audit_data.get("country_coverage", {}),
+        files=audit_data.get("files", []),
+        recommendations=audit_data.get("recommendations", []),
+    )

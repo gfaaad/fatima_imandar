@@ -325,6 +325,36 @@ export const CostsView: React.FC = () => {
 
       <DisclaimerBanner countryCode={country.code} />
 
+      {/* Live FX Reference Rate Bar */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+          padding: '8px 14px',
+          backgroundColor: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          borderRadius: '6px',
+          marginBottom: '18px',
+          fontSize: '11.5px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontWeight: 700, color: 'var(--color-primary-blue)' }}>FX Reference Rate:</span>
+          <span>
+            1 USD = {CurrencyService.convert(1, 'USD', currency).toFixed(3)} {currency} • 1 USD = {CurrencyService.convert(1, 'USD', country.currency as any).toFixed(3)} {country.currency}
+          </span>
+          <span className="tag-chip" style={{ fontSize: '10px', backgroundColor: '#dbeafe', color: 'var(--color-primary-blue)' }}>
+            Date: {CurrencyService.getFxMetadata().date}
+          </span>
+        </div>
+        <div style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>
+          Source: {CurrencyService.getFxMetadata().source}
+        </div>
+      </div>
+
       {/* ============================================================ */}
       {/* PROMINENT TOTAL EXPANSION COST SECTION                       */}
       {/* ============================================================ */}

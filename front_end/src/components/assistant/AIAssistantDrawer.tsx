@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { X, Send, Sparkles, BookOpen } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import { RAGService } from '../../services/ragService';
+import { apiService } from '../../services/apiService';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { COUNTRIES_DATA } from '../../data/countriesData';
+
 
 interface ChatMessage {
   id: string;
@@ -28,9 +30,11 @@ export const AIAssistantDrawer: React.FC = () => {
     },
   ]);
 
+  const [isThinking, setIsThinking] = useState(false);
+
   if (!isAssistantOpen) return null;
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!inputMessage.trim()) return;
 
     const userMsg: ChatMessage = {
@@ -43,18 +47,59 @@ export const AIAssistantDrawer: React.FC = () => {
     setMessages((prev) => [...prev, userMsg]);
     const queryText = inputMessage;
     setInputMessage('');
+    setIsThinking(true);
 
-    // Simulate AI synthesis combining Plan Context + RAG
-    setTimeout(() => {
-      const rag = RAGService.query(queryText, country.code);
+    try {
+      // 1. Check if user is asking specifically about plan score breakdown
+      if (
+        queryText.toLowerCase().includes('why') ||
+        queryText.toLowerCase().includes('recommend') ||
+        queryText.toLowerCase().includes('score')
+      ) {
+        const responseText = `Based on your plan for **${activePlan.profile.name}**, ${country.name} scored **${scoreObj.readinessScore}/100** because:\n\n• **Market Fit (+18 pts):** Strong alignment with your ${activePlan.profile.industry} (${activePlan.profile.businessModel}) model.\n• **Tax (+10 pts):** ${country.corporateTaxRate}% corporate tax rate with startup exemptions.\n• **Talent (+14 pts):** High local tech talent availability.\n\nKey Challenge: S-Pass foreign worker quotas in services sector.`;
 
-      let responseText = '';
-      if (queryText.toLowerCase().includes('why') || queryText.toLowerCase().includes('recommend') || queryText.toLowerCase().includes('score')) {
-        responseText = `Based on your plan for **${activePlan.profile.name}**, ${country.name} scored **${scoreObj.readinessScore}/100** because:\n\n• **Market Fit (+18 pts):** Strong alignment with your ${activePlan.profile.industry} (${activePlan.profile.businessModel}) model.\n• **Tax (+10 pts):** ${country.corporateTaxRate}% corporate tax rate with startup exemptions.\n• **Talent (+14 pts):** High local tech talent availability.\n\nKey Challenge: S-Pass foreign worker quotas in services sector.`;
-      } else {
-        responseText = rag.answer;
+        const botMsg: ChatMessage = {
+          id: `bot-${Date.now()}`,
+          sender: 'assistant',
+          text: responseText,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          citations: [
+            {
+              title: `${country.name} Expansion Framework`,
+              source: 'ARGUS Rule-Based Decision Engine',
+              url: 'https://www.acra.gov.sg',
+            },
+          ],
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        return;
       }
 
+      // 2. Query real RAG endpoint on FastAPI backend
+      const res = await apiService.queryRegulatoryAssistant({
+        query: queryText,
+        country_code: country.code,
+        top_k: 3,
+      });
+
+      const citations = res.chunks.map((c) => ({
+        title: c.section,
+        source: c.source,
+        url: c.source_url || 'https://www.acra.gov.sg',
+      }));
+
+      const botMsg: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'assistant',
+        text: res.answer,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        citations,
+      };
+
+      setMessages((prev) => [...prev, botMsg]);
+    } catch {
+      // Fallback to client-side RAG knowledge base if server is offline
+      const rag = RAGService.query(queryText, country.code);
       const citations = rag.matchedArticles.map((a) => ({
         title: a.title,
         source: a.sourceName,
@@ -64,14 +109,17 @@ export const AIAssistantDrawer: React.FC = () => {
       const botMsg: ChatMessage = {
         id: `bot-${Date.now()}`,
         sender: 'assistant',
-        text: responseText,
+        text: rag.answer,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         citations,
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    }, 400);
+    } finally {
+      setIsThinking(false);
+    }
   };
+
 
   return (
     <div
@@ -169,6 +217,27 @@ export const AIAssistantDrawer: React.FC = () => {
               </div>
             </div>
           ))}
+
+          {isThinking && (
+            <div
+              style={{
+                alignSelf: 'flex-start',
+                maxWidth: '85%',
+                padding: '12px 16px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(109, 40, 217, 0.08)',
+                border: '1px solid rgba(109, 40, 217, 0.2)',
+                color: '#6d28d9',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Sparkles size={14} />
+              <span>Querying official statutory guide & vector database...</span>
+            </div>
+          )}
         </div>
 
         {/* Input Bar */}
@@ -179,14 +248,16 @@ export const AIAssistantDrawer: React.FC = () => {
               className="form-input"
               placeholder="Ask AI about costs, visas, tax, or country comparison..."
               value={inputMessage}
+              disabled={isThinking}
               onChange={(e) => setInputMessage(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              onKeyDown={(e) => e.key === 'Enter' && !isThinking && handleSend()}
             />
-            <button className="btn-primary" onClick={handleSend} style={{ padding: '10px 16px' }}>
+            <button className="btn-primary" onClick={handleSend} disabled={isThinking} style={{ padding: '10px 16px', opacity: isThinking ? 0.6 : 1 }}>
               <Send size={16} />
             </button>
           </div>
         </div>
+
       </div>
     </div>
   );

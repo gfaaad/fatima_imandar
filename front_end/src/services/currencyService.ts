@@ -1,13 +1,84 @@
 import type { CurrencyCode, CurrencyRate } from '../types';
 import { SUPPORTED_CURRENCIES } from '../data/countriesData';
+import { apiService, type FxRateResponse } from './apiService';
+
+// Mutable working cache initialized from verified baseline currencies
+let currentRates: Record<string, CurrencyRate> = { ...SUPPORTED_CURRENCIES };
+let fxMetadata = {
+  date: '2026-10-14',
+  source: 'Central Bank Reference Benchmarks',
+  disclaimer: 'Reference exchange rates for planning purposes; not a guaranteed financial execution rate.',
+  isLive: false,
+};
 
 export class CurrencyService {
   public static getRates(): Record<string, CurrencyRate> {
-    return SUPPORTED_CURRENCIES;
+    return currentRates;
   }
 
   public static getRate(code: CurrencyCode): CurrencyRate {
-    return SUPPORTED_CURRENCIES[code] || SUPPORTED_CURRENCIES['USD'];
+    return currentRates[code] || currentRates['USD'];
+  }
+
+  public static getFxMetadata() {
+    return fxMetadata;
+  }
+
+  /**
+   * Updates rate table with live rates from backend / Frankfurter ECB API.
+   */
+  public static updateRatesFromApi(fxData: FxRateResponse) {
+    if (!fxData || !fxData.rates) return;
+
+    // We can standardize rates relative to USD base
+    // If base was USD, rates are directly rateToUSD = rate, rateFromUSD = 1 / rate
+    // If base was INR, rates are relative to INR
+    const base = fxData.base.toUpperCase();
+    const rates = fxData.rates;
+
+    const usdRateInBase = rates['USD'] || (base === 'USD' ? 1.0 : undefined);
+
+    if (usdRateInBase && usdRateInBase > 0) {
+      Object.entries(rates).forEach(([currCode, rateInBase]) => {
+        const rateToUSD = rateInBase / usdRateInBase;
+        const rateFromUSD = rateToUSD > 0 ? 1.0 / rateToUSD : 0;
+
+        const existing = currentRates[currCode];
+        if (existing) {
+          currentRates[currCode] = {
+            ...existing,
+            rateToUSD,
+            rateFromUSD,
+            lastUpdated: `${fxData.date} (Live ECB Reference)`,
+            source: fxData.source,
+          };
+        }
+      });
+    }
+
+    fxMetadata = {
+      date: fxData.date,
+      source: fxData.source,
+      disclaimer: fxData.disclaimer,
+      isLive: true,
+    };
+  }
+
+  /**
+   * Synchronize exchange rates with the backend API.
+   */
+  public static async syncLiveRates(): Promise<boolean> {
+    try {
+      const fxData = await apiService.getLatestFxRates('USD');
+      if (fxData && fxData.rates) {
+        this.updateRatesFromApi(fxData);
+        return true;
+      }
+    } catch (err) {
+      // Fallback silently to baseline benchmarks
+      console.warn('CurrencyService: unable to fetch live FX rates, using reference benchmarks:', err);
+    }
+    return false;
   }
 
   /**
@@ -53,3 +124,4 @@ export class CurrencyService {
     }).format(amount);
   }
 }
+
