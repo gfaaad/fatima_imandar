@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, ApiService, API_ERROR_EVENT, isPersistedId, mapBackendPlanToExpansionPlan } from './apiService';
+import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+
+function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(status === 204 ? null : JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json', ...headers },
+    }),
+  );
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('isPersistedId', () => {
+  it('distinguishes server UUIDs from demo ids', () => {
+    expect(isPersistedId('3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e')).toBe(true);
+    expect(isPersistedId(DEFAULT_EXPANSION_PLAN.id)).toBe(false);
+    expect(isPersistedId('wf-1712345')).toBe(false);
+    expect(isPersistedId(undefined)).toBe(false);
+  });
+});
+
+describe('mapBackendPlanToExpansionPlan', () => {
+  const base = {
+    id: '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e',
+    company_id: '11111111-1111-4111-8111-111111111111',
+    title: 'Real plan',
+    target_country_code: 'AE',
+    budget: null,
+    currency: 'INR',
+    profile_data: { name: 'Acme', industry: 'FinTech' },
+    workforce: [],
+  };
+
+  it('never substitutes demo workforce for a plan with no roles', () => {
+    const plan = mapBackendPlanToExpansionPlan(base as never);
+    expect(plan.workforce).toEqual([]);
+  });
+
+  it('does not invent a budget', () => {
+    const plan = mapBackendPlanToExpansionPlan(base as never);
+    expect(plan.profile.expansionBudgetHomeCurrency).toBe(0);
+  });
+});
+
+describe('request error handling', () => {
+  it('exposes the backend error code and request id', async () => {
+    mockFetch(403, { detail: 'This action requires the analyst role or higher.', code: 'forbidden', request_id: 'abc123' });
+    const err = await ApiService.getPlans().catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(403);
+    expect(err.code).toBe('forbidden');
+    expect(err.requestId).toBe('abc123');
+    expect(err.message).toBe('This action requires the analyst role or higher.');
+  });
+
+  it('turns validation arrays into readable messages', async () => {
+    mockFetch(422, {
+      detail: [{ loc: ['body', 'industry'], msg: "Value error, Unsupported industry 'Mining'" }],
+      code: 'validation_error',
+    });
+    const err = await ApiService.getPlans().catch((e) => e);
+    expect(err.detail).toBe("industry: Value error, Unsupported industry 'Mining'");
+  });
+
+  it('broadcasts migration_pending so the app can show one banner', async () => {
+    const listener = vi.fn();
+    window.addEventListener(API_ERROR_EVENT, listener);
+    mockFetch(503, { detail: 'Database migration pending', code: 'migration_pending' });
+    await ApiService.getPlans().catch(() => undefined);
+    window.removeEventListener(API_ERROR_EVENT, listener);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports an unreachable backend clearly', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const err = await ApiService.getPlans().catch((e) => e);
+    expect(err.status).toBe(0);
+    expect(err.detail).toMatch(/unreachable/i);
+  });
+});
+
+describe('savePlanSnapshot', () => {
+  it('refuses demo ids so a retry can never create a duplicate', async () => {
+    await expect(ApiService.savePlanSnapshot(DEFAULT_EXPANSION_PLAN)).rejects.toThrow(/UUID/);
+  });
+
+  it('PUTs the full plan to the idempotent snapshot endpoint with USD salaries', async () => {
+    const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
+    const spy = mockFetch(201, {
+      created: true,
+      plan: { id, company_id: '11111111-1111-4111-8111-111111111111', title: 'x', workforce: [] },
+    });
+    const plan = { ...DEFAULT_EXPANSION_PLAN, id };
+    const res = await ApiService.savePlanSnapshot(plan);
+    expect(res.created).toBe(true);
+    const [url, init] = spy.mock.calls[0];
+    expect(String(url)).toMatch(new RegExp(`/api/v1/plans/${id}/snapshot$`));
+    expect(init?.method).toBe('PUT');
+    const body = JSON.parse(String(init?.body));
+    expect(body.profile_data.objectives).toEqual(plan.objectives);
+    expect(body.profile_data.selectedCountries).toEqual(plan.selectedCountries);
+    expect(body.workforce.every((w: { currency: string; id: string | null }) => w.currency === 'USD' && w.id === null)).toBe(true);
+    expect(body).not.toHaveProperty('user_id');
+  });
+});

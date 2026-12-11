@@ -5,7 +5,7 @@ Accurately maps to the existing Supabase PostgreSQL table definition.
 
 from datetime import datetime, timezone
 import uuid
-from typing import Optional
+from typing import Any, Dict, Optional
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -73,6 +73,8 @@ class WorkforceRequirement(Base):
         default="INR",
         nullable=False,
     )
+    # Added by migration 0002_platform: languages, qualification, skill level, etc.
+    details: Mapped[Dict[str, Any]] = mapped_column(sa.JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

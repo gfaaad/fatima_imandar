@@ -3,18 +3,20 @@ ARGUS AI Business Expansion Advisor - FastAPI Main Application.
 """
 
 from contextlib import asynccontextmanager
+import asyncio
 import logging
-from fastapi import FastAPI, Request, status
+import os
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
 from app.api.routes import api_router, health_router
 from app.core.config import settings
+from app.core.errors import register_exception_handlers
+from app.core.middleware import RequestContextMiddleware
 from app.db.session import get_engine
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
+    level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("argus.backend")
@@ -35,7 +37,26 @@ async def lifespan(app: FastAPI):
             "DATABASE_URL is not configured or contains placeholder credentials. "
             "Please configure backend/.env with your Supabase connection string."
         )
+    from app.core.auth import validate_auth_configuration
+    validate_auth_configuration()  # refuses to start in production without auth
+
+    # Warm the embedding model and vector store in the background so the first
+    # regulatory question does not pay the ~60 s model-loading cost.
+    async def _warm_rag():
+        try:
+            from app.services.rag_service import warm_up
+            await asyncio.to_thread(warm_up)
+        except Exception as exc:  # warm-up is best effort
+            logger.warning("RAG warm-up skipped: %s", type(exc).__name__)
+
+    warm_task = asyncio.create_task(_warm_rag()) if settings.ENVIRONMENT != "test" else None
+
+    from app.services.scheduler import start_scheduler, stop_scheduler
+    start_scheduler()
     yield
+    stop_scheduler()
+    if warm_task and not warm_task.done():
+        warm_task.cancel()
     logger.info("Shutting down %s...", settings.PROJECT_NAME)
 
 
@@ -62,33 +83,22 @@ Backend services supporting the ARGUS decision-support platform for startups and
 )
 
 # ------------------------------------------------------------------------------
-# CORS Middleware Configuration
+# Middleware & error handling
 # ------------------------------------------------------------------------------
+# Auth uses bearer tokens (Authorization header), not cookies, so credentials are off.
+# Any localhost port is accepted only in development.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-    allow_headers=["*"],
+    allow_origin_regex=(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+                        if settings.ENVIRONMENT == "development" else None),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID", "Content-Disposition"],
 )
-
-# ------------------------------------------------------------------------------
-# Safe Global Exception Handlers
-# ------------------------------------------------------------------------------
-@app.exception_handler(SQLAlchemyError)
-async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
-    """
-    Safely captures database-level errors without exposing sensitive credentials,
-    internal schema names, or stack traces in API responses.
-    """
-    logger.error("Database error during request %s %s: %s", request.method, request.url.path, type(exc).__name__)
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={
-            "detail": "An internal database error occurred while processing the request. Details have been logged safely."
-        },
-    )
+app.add_middleware(RequestContextMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
+register_exception_handlers(app)
 
 
 # ------------------------------------------------------------------------------

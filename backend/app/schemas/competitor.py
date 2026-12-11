@@ -3,7 +3,7 @@ Pydantic schemas for competitor business intelligence data.
 Normalized across Google Places API (New) and OpenStreetMap Overpass API.
 """
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -19,6 +19,11 @@ class CompetitorItem(BaseModel):
     retrieved_at: str = Field(..., description="ISO 8601 UTC timestamp of retrieval")
     place_id: Optional[str] = Field(None, description="Provider entity ID")
     distance_km: Optional[float] = Field(None, description="Distance from central hub/search point in km")
+    industry_match: Optional[bool] = Field(
+        None,
+        description="True if tags/name matched the requested industry; False for nearby businesses "
+        "added for context (not confirmed competitors); None when the provider already filtered by industry.",
+    )
 
 
 class CompetitorSearchResponse(BaseModel):
@@ -32,4 +37,10 @@ class CompetitorSearchResponse(BaseModel):
     notice: str = Field(
         ...,
         description="Transparency note on data scope, provider terms, and non-exhaustive coverage"
+    )
+    search_center: Optional[Dict[str, float]] = Field(None, description="{'lat': ..., 'lng': ...} of the search centre")
+    requested_radius_m: Optional[int] = Field(None, description="Radius requested by the client")
+    effective_radius_m: Optional[int] = Field(None, description="Radius actually searched (providers may cap it)")
+    analytics: Optional[Dict[str, Any]] = Field(
+        None, description="Geospatial analytics (density, clusters, distance bands) computed from the results"
     )

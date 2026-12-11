@@ -4,12 +4,19 @@ Service layer for WorkforceRequirement business logic and database transactions.
 
 from typing import List, Optional
 import uuid
-from fastapi import HTTPException, status
+from app.core.errors import NotFoundError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.models.expansion_plan import ExpansionPlan
 from app.models.workforce import WorkforceRequirement
 from app.schemas.workforce import WorkforceRequirementCreate, WorkforceRequirementUpdate
+
+
+_DETAIL_KEYS = ("skill_level", "languages", "language_requirement", "qualification")
+
+
+def _details(data: dict) -> dict:
+    return {k: data[k] for k in _DETAIL_KEYS if data.get(k) is not None}
 
 
 class WorkforceService:
@@ -22,10 +29,7 @@ class WorkforceService:
     def list_by_plan(db: Session, plan_id: uuid.UUID) -> List[WorkforceRequirement]:
         plan = db.scalars(select(ExpansionPlan).where(ExpansionPlan.id == plan_id)).first()
         if not plan:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Expansion plan with ID '{plan_id}' does not exist.",
-            )
+            raise NotFoundError("Expansion plan not found.")
 
         stmt = select(WorkforceRequirement).where(WorkforceRequirement.plan_id == plan_id).order_by(WorkforceRequirement.created_at.asc())
         return list(db.scalars(stmt).all())
@@ -38,10 +42,7 @@ class WorkforceService:
     ) -> WorkforceRequirement:
         plan = db.scalars(select(ExpansionPlan).where(ExpansionPlan.id == plan_id)).first()
         if not plan:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Cannot add workforce requirement: Expansion plan with ID '{plan_id}' does not exist.",
-            )
+            raise NotFoundError("Expansion plan not found.")
 
         wf_id = data.id or uuid.uuid4()
         role = data.role_category or data.role or "Software / IT"
@@ -49,8 +50,9 @@ class WorkforceService:
         experience = data.experience_level or data.experience or "Mid"
         preference = data.hiring_preference or data.preference or "Local employee"
         work_mode = data.work_mode or "On-site"
-        salary = data.expected_monthly_salary if data.expected_monthly_salary is not None else (data.salary_expectation_monthly_usd or 0.0)
-        currency = data.currency or plan.currency or "INR"
+        salary = data.expected_monthly_salary if data.expected_monthly_salary is not None else 0.0
+        # Salaries entered in the UI are USD unless the client says otherwise.
+        currency = (data.currency or "USD").upper()
 
         workforce = WorkforceRequirement(
             id=wf_id,
@@ -62,6 +64,7 @@ class WorkforceService:
             work_mode=work_mode,
             expected_monthly_salary=salary,
             currency=currency,
+            details=_details(data.model_dump(exclude_unset=True)),
         )
         db.add(workforce)
         db.commit()
@@ -86,13 +89,13 @@ class WorkforceService:
             workforce.hiring_preference = update_data.get("hiring_preference") or update_data.get("preference")
         if "work_mode" in update_data and update_data["work_mode"] is not None:
             workforce.work_mode = update_data["work_mode"]
-        if "expected_monthly_salary" in update_data or "salary_expectation_monthly_usd" in update_data:
-            salary = update_data.get("expected_monthly_salary")
-            if salary is None:
-                salary = update_data.get("salary_expectation_monthly_usd")
-            workforce.expected_monthly_salary = salary
-        if "currency" in update_data and update_data["currency"] is not None:
-            workforce.currency = update_data["currency"]
+        if update_data.get("expected_monthly_salary") is not None:
+            workforce.expected_monthly_salary = update_data["expected_monthly_salary"]
+        if update_data.get("currency"):
+            workforce.currency = update_data["currency"].upper()
+        extra = _details(update_data)
+        if extra:
+            workforce.details = {**(workforce.details or {}), **extra}
 
         db.add(workforce)
         db.commit()

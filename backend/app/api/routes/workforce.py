@@ -3,9 +3,11 @@ API routes for direct WorkforceRequirement modifications (PATCH and DELETE).
 """
 
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, status, Response
 from sqlalchemy.orm import Session
+from app.core.auth import Principal, get_principal
 from app.db.session import get_db
+from app.services.access import workforce_for
 from app.schemas.workforce import (
     WorkforceRequirementUpdate,
     WorkforceRequirementResponse,
@@ -25,13 +27,9 @@ def update_workforce(
     workforce_id: uuid.UUID,
     data: WorkforceRequirementUpdate,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> WorkforceRequirementResponse:
-    workforce = WorkforceService.get_by_id(db=db, workforce_id=workforce_id)
-    if not workforce:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Workforce requirement with ID '{workforce_id}' was not found.",
-        )
+    workforce = workforce_for(db, principal, workforce_id, "analyst")
     updated = WorkforceService.update(db=db, workforce=workforce, data=data)
     return WorkforceRequirementResponse.model_validate(updated)
 
@@ -45,12 +43,8 @@ def update_workforce(
 def delete_workforce(
     workforce_id: uuid.UUID,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> Response:
-    workforce = WorkforceService.get_by_id(db=db, workforce_id=workforce_id)
-    if not workforce:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Workforce requirement with ID '{workforce_id}' was not found.",
-        )
+    workforce = workforce_for(db, principal, workforce_id, "analyst")
     WorkforceService.delete(db=db, workforce=workforce)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

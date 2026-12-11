@@ -58,3 +58,8 @@ Thumbs.db
 # Large World Development Indicators source files
 datasets/world_development_indicators/wdi-csv-zip-57-mb-/WDIData.csv
 datasets/world_development_indicators/wdi-excel-zip-59-mb-/WDIEXCEL.xlsx
+# ARGUS runtime files
+backend/storage/
+
+# Raw dataset archive exceeds GitHub 100 MB file limit; download from World Bank WDI
+datasets/*.zip

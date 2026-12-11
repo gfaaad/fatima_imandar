@@ -97,6 +97,16 @@ class ExpansionPlan(Base):
         nullable=False,
     )
 
+    # Added by migration 0002_platform (workspace_id is kept equal to the company's by a DB trigger)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        sa.Uuid(as_uuid=True), sa.ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(sa.Uuid(as_uuid=True), nullable=True)
+    status: Mapped[str] = mapped_column(sa.Text, default="draft", server_default="draft", nullable=False)
+    current_step: Mapped[int] = mapped_column(sa.SmallInteger, default=1, server_default="1", nullable=False)
+    workflow_state: Mapped[Dict[str, Any]] = mapped_column(sa.JSON, default=dict, nullable=False)
+    schema_version: Mapped[int] = mapped_column(sa.SmallInteger, default=2, server_default="2", nullable=False)
+
     # Relationships
     company: Mapped["Company"] = relationship(
         "Company",

@@ -6,24 +6,63 @@
 import type {
   CompanyRecord,
   ExpansionPlan,
+  NotificationItem,
   RoleRequirement,
 } from '../types';
 import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+import { getAccessToken, getActiveWorkspaceId } from '../auth/supabaseClient';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001'
 ).replace(/\/+$/, '');
 
+export interface MeResponse {
+  user_id: string;
+  email: string | null;
+  auth_mode: 'supabase' | 'development';
+  active_workspace_id: string | null;
+  workspaces: { workspace_id: string; name: string; role: 'owner' | 'admin' | 'analyst' | 'viewer' }[];
+}
+
+interface BackendNotification {
+  id: string;
+  title: string;
+  message: string;
+  category: string;
+  severity: 'info' | 'warning' | 'critical';
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
 export class ApiError extends Error {
   public status: number;
   public detail: string;
+  /** Machine-readable code from the backend error body (e.g. 'migration_pending', 'forbidden'). */
+  public code?: string;
+  public requestId?: string;
 
-  constructor(status: number, detail: string) {
-    super(`API Error ${status}: ${detail}`);
+  constructor(status: number, detail: string, code?: string, requestId?: string) {
+    super(detail);
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
+    this.code = code;
+    this.requestId = requestId;
   }
+}
+
+/** Fired for errors that the whole UI should react to (auth expiry, pending migration). */
+export const API_ERROR_EVENT = 'argus:api-error';
+
+function describeValidation(detail: unknown): string {
+  if (!Array.isArray(detail)) return JSON.stringify(detail);
+  return detail
+    .map((d: { loc?: unknown[]; msg?: string }) => {
+      const field = Array.isArray(d.loc) ? d.loc.filter((x) => x !== 'body').join('.') : '';
+      return field ? `${field}: ${d.msg ?? 'invalid'}` : d.msg ?? 'invalid value';
+    })
+    .join('; ');
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -33,6 +72,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
     headers.set('Content-Type', 'application/json');
   }
+  const token = await getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const workspaceId = getActiveWorkspaceId();
+  if (token && workspaceId) headers.set('X-Workspace-ID', workspaceId);
 
   let response: Response;
   try {
@@ -55,16 +98,24 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    let errorDetail = response.statusText;
+    let errorDetail = response.statusText || `HTTP ${response.status}`;
+    let code: string | undefined;
+    let requestId: string | undefined = response.headers.get('X-Request-ID') ?? undefined;
     try {
       const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
+      if (errJson?.detail !== undefined) {
+        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : describeValidation(errJson.detail);
       }
+      code = errJson?.code;
+      requestId = errJson?.request_id ?? requestId;
     } catch {
       // Body not JSON
     }
-    throw new ApiError(response.status, errorDetail);
+    const error = new ApiError(response.status, errorDetail, code, requestId);
+    if (response.status === 401 || code === 'migration_pending') {
+      window.dispatchEvent(new CustomEvent(API_ERROR_EVENT, { detail: error }));
+    }
+    throw error;
   }
 
   // Handle 204 No Content
@@ -113,6 +164,9 @@ interface BackendWorkforce {
 interface BackendPlan {
   id: string;
   company_id: string;
+  current_step?: number | null;
+  workflow_state?: Record<string, unknown> | null;
+  status?: string;
   title: string;
   name?: string;
   target_country_code?: string;
@@ -180,11 +234,66 @@ export function mapBackendPlanToExpansionPlan(raw: BackendPlan): ExpansionPlan {
       name: (profileData.name as string) || raw.title || DEFAULT_EXPANSION_PLAN.profile.name,
       currentCountry: (profileData.currentCountry as string) || (raw.company?.headquarters_country as string) || 'India',
       industry: (profileData.industry as ExpansionPlan['profile']['industry']) || 'Software / SaaS',
-      expansionBudgetHomeCurrency: Number(raw.budget || profileData.expansionBudgetHomeCurrency || 5000000),
+      expansionBudgetHomeCurrency: Number(raw.budget ?? profileData.expansionBudgetHomeCurrency ?? 0),
       homeCurrency: (raw.currency as ExpansionPlan['profile']['homeCurrency']) || 'INR',
       timeline: (raw.timeline as string) || (profileData.timeline as string) || '3-6 months',
     },
-    workforce: workforce.length > 0 ? workforce : DEFAULT_EXPANSION_PLAN.workforce,
+    // A saved plan with no roles has no roles — never substitute demo data.
+    workforce,
+    currentStep: typeof raw.current_step === 'number' ? raw.current_step : undefined,
+    workflowState: (raw.workflow_state as ExpansionPlan['workflowState']) || {},
+  };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** True when the id is a server-side UUID (as opposed to a demo/local id such as 'plan-default-saas-sg'). */
+export function isPersistedId(id: string | undefined | null): id is string {
+  return !!id && UUID_RE.test(id);
+}
+
+export function newPlanId(): string {
+  return crypto.randomUUID();
+}
+
+function toSnapshotPayload(plan: ExpansionPlan) {
+  const { profile } = plan;
+  return {
+    company: {
+      id: isPersistedId(plan.companyId) ? plan.companyId : null,
+      name: profile.name || plan.name,
+      headquarters_country: profile.currentCountry || 'India',
+      industry: profile.industry,
+      business_scale: profile.companySize || null,
+      expansion_objective: plan.objectives?.[0] || null,
+    },
+    title: plan.name,
+    target_country_code: (plan.targetCountryCode || 'SG').toUpperCase(),
+    budget: profile.expansionBudgetHomeCurrency ?? null,
+    currency: profile.homeCurrency || 'INR',
+    timeline: profile.timeline || null,
+    factor_weights: plan.factorWeights,
+    // profile_data always carries the complete set, so no field can be dropped by a partial update.
+    profile_data: {
+      ...profile,
+      objectives: plan.objectives,
+      selectedCountries: plan.selectedCountries,
+      priorities: plan.priorities,
+    },
+    cost_overrides: plan.costOverrides || {},
+    completed_checklist: plan.completedChecklistIds || [],
+    current_step: plan.currentStep ?? null,
+    workflow_state: plan.workflowState ?? null,
+    workforce: (plan.workforce || []).map((w) => ({
+      id: isPersistedId(w.id) ? w.id : null,
+      role_category: w.role,
+      headcount: Math.max(1, w.count),
+      experience_level: w.experience,
+      hiring_preference: w.preference,
+      work_mode: w.workMode || 'On-site',
+      expected_monthly_salary: w.salaryExpectationMonthlyUSD || 0,
+      currency: 'USD', // the UI captures salaries in USD
+    })),
   };
 }
 
@@ -279,6 +388,43 @@ export const ApiService = {
     return mapBackendPlanToExpansionPlan(raw);
   },
 
+  /**
+   * Create-or-replace the whole plan (company, plan, workforce) in one transaction.
+   * The plan must already carry a UUID (see newPlanId) so that retries are idempotent.
+   */
+  async savePlanSnapshot(plan: ExpansionPlan): Promise<{ created: boolean; plan: ExpansionPlan }> {
+    if (!isPersistedId(plan.id)) {
+      throw new Error('savePlanSnapshot requires a UUID plan id; assign one with newPlanId() first.');
+    }
+    const res = await request<{ created: boolean; plan: BackendPlan }>(`/api/v1/plans/${plan.id}/snapshot`, {
+      method: 'PUT',
+      body: JSON.stringify(toSnapshotPayload(plan)),
+    });
+    return { created: res.created, plan: mapBackendPlanToExpansionPlan(res.plan) };
+  },
+
+  async getMe(): Promise<MeResponse> {
+    return request<MeResponse>('/api/v1/me');
+  },
+
+  async getNotifications(): Promise<NotificationItem[]> {
+    const list = await request<BackendNotification[]>('/api/v1/notifications?limit=50');
+    return list.map((n) => ({
+      id: n.id,
+      title: n.title,
+      message: n.message,
+      date: n.created_at,
+      read: n.read_at !== null,
+      type: n.severity === 'warning' || n.severity === 'critical' ? 'warning' : n.category === 'regulatory_change' ? 'update' : 'info',
+      link: n.link ?? undefined,
+    }));
+  },
+
+  async markNotificationRead(id: string): Promise<void> {
+    await request<void>(`/api/v1/notifications/${id}/read`, { method: 'POST' });
+  },
+
+  /** @deprecated Non-atomic (company, plan and each role are separate requests). Use savePlanSnapshot. */
   async createPlan(plan: ExpansionPlan, companyId?: string): Promise<ExpansionPlan> {
     let targetCompanyId = companyId || plan.companyId;
 
@@ -517,6 +663,67 @@ export const ApiService = {
   // ---------------------------------------------------------------------------
   // Regulatory RAG Knowledge Assistant
   // ---------------------------------------------------------------------------
+  async getRegulatoryCoverage(): Promise<RegulatoryCoverageItem[]> {
+    return request<RegulatoryCoverageItem[]>('/api/v1/regulatory/coverage');
+  },
+
+  async getRegulatorySources(): Promise<RegulatorySourceItem[]> {
+    return request<RegulatorySourceItem[]>('/api/v1/regulatory/sources');
+  },
+
+  async getRegulatoryChanges(): Promise<RegulatoryChangeItem[]> {
+    return request<RegulatoryChangeItem[]>('/api/v1/regulatory/changes');
+  },
+
+  async checkRegulatorySources(countryCode?: string): Promise<{ checked: number; results: { source: string; status: string }[] }> {
+    const qs = countryCode ? `?only_due=false&country_code=${encodeURIComponent(countryCode)}` : '?only_due=false';
+    return request(`/api/v1/regulatory/sources/check${qs}`, { method: 'POST' });
+  },
+
+  // ---------------------------------------------------------------------------
+  // Analytics: risk, Monte Carlo, reports, documents
+  // ---------------------------------------------------------------------------
+  async assessRisk(planId: string, countryCode: string): Promise<RiskAssessmentResponse> {
+    return request<RiskAssessmentResponse>(`/api/v1/plans/${planId}/risk?country=${encodeURIComponent(countryCode)}`, { method: 'POST' });
+  },
+
+  async runSimulation(planId: string, body: SimulationRequestBody): Promise<SimulationResponse> {
+    return request<SimulationResponse>(`/api/v1/plans/${planId}/simulations`, { method: 'POST', body: JSON.stringify(body) });
+  },
+
+  async downloadReport(planId: string, format: 'pdf' | 'csv'): Promise<Blob> {
+    const headers = new Headers();
+    const token = await getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const ws = getActiveWorkspaceId();
+    if (token && ws) headers.set('X-Workspace-ID', ws);
+    const res = await fetch(`${API_BASE_URL}/api/v1/plans/${planId}/report?format=${format}`, { headers });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try { msg = (await res.json()).detail ?? msg; } catch { /* not JSON */ }
+      throw new ApiError(res.status, String(msg));
+    }
+    return res.blob();
+  },
+
+  async uploadDocument(file: File, planId?: string): Promise<UploadedDocumentResponse> {
+    const form = new FormData();
+    form.append('file', file);
+    if (planId) form.append('plan_id', planId);
+    return request<UploadedDocumentResponse>('/api/v1/documents', { method: 'POST', body: form });
+  },
+
+  async listDocuments(): Promise<UploadedDocumentResponse[]> {
+    return request<UploadedDocumentResponse[]>('/api/v1/documents');
+  },
+
+  async reviewDocument(id: string, decision: 'applied' | 'rejected', acceptedFields: Record<string, unknown>): Promise<UploadedDocumentResponse> {
+    return request<UploadedDocumentResponse>(`/api/v1/documents/${id}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, accepted_fields: acceptedFields }),
+    });
+  },
+
   async queryRegulatoryAssistant(payload: {
     query: string;
     country_code?: string;
@@ -555,6 +762,7 @@ export interface CompetitorItem {
 }
 
 export interface CompetitorSearchResponse {
+  search_center?: { lat: number; lng: number };
   results: CompetitorItem[];
   total_found: number;
   search_area: string;
@@ -573,6 +781,12 @@ export interface EconomicIndicatorItem {
   year?: string | null;
   source: string;
   retrieved_at: string;
+  unit?: string | null;
+  category?: string | null;
+  source_url?: string | null;
+  data_status?: 'actual' | 'estimate' | 'forecast' | 'unavailable';
+  frequency?: string | null;
+  history?: { year: string; value: number | null }[];
 }
 
 export interface CountryEconomicProfile {
@@ -581,6 +795,7 @@ export interface CountryEconomicProfile {
   indicators: Record<string, EconomicIndicatorItem>;
   retrieved_at: string;
   cached: boolean;
+  unavailable_indicators?: string[];
 }
 
 export interface EconomicComparisonResponse {
@@ -674,18 +889,158 @@ export interface RegulatoryChunk {
   chunk_id: number;
   text: string;
   source_url?: string | null;
+  document_title?: string | null;
+  authority?: string | null;
+  retrieved_at?: string | null;
   similarity: number;
+  retrieval_method: 'vector' | 'keyword';
+  score_type: 'cosine_similarity' | 'keyword_coverage';
 }
+
+export type RegulatoryAnswerMode = 'retrieval_augmented' | 'retrieval_only' | 'no_answer' | 'unsupported';
 
 export interface RegulatoryQueryResponse {
   query: string;
   country_code: string;
   answer: string;
-  mode: string;
+  mode: RegulatoryAnswerMode;
   chunks: RegulatoryChunk[];
+  citations: number[];
+  model?: string | null;
+  similarity_threshold?: number | null;
   disclaimer: string;
   supported_countries: string[];
   notice?: string | null;
 }
 
+export interface RegulatoryCoverageItem {
+  country_code: string;
+  country_name: string;
+  indexed_chunks: number;
+  source_documents: number;
+  authorities: string[];
+  available: boolean;
+}
 
+
+
+export interface RegulatorySourceItem {
+  id: string;
+  country_code: string;
+  title: string;
+  authority: string;
+  url: string;
+  category?: string;
+  last_checked_at?: string | null;
+  last_status?: string | null;
+}
+
+export interface RegulatoryChangeItem {
+  id: string;
+  source_title?: string;
+  url?: string;
+  authority?: string;
+  country_code?: string;
+  detected_at: string;
+  added_lines: number;
+  removed_lines: number;
+  diff_excerpt?: string;
+  ai_summary?: string | null;
+  ai_model?: string | null;
+  review_status?: string;
+}
+
+export interface RiskEvidence {
+  indicator: string;
+  value: number | string | null;
+  period?: string | null;
+  source?: string | null;
+  source_url?: string | null;
+  status?: string | null;
+}
+
+export interface RiskCategory {
+  id: string;
+  label: string;
+  basis: 'measured' | 'rule_based' | 'unavailable';
+  score: number | null;
+  band: string | null;
+  explanation: string;
+  evidence: RiskEvidence[];
+  mitigation?: string;
+}
+
+export interface RiskAssessmentResponse {
+  country_code: string;
+  method_version: string;
+  overall_score: number | null;
+  overall_band: string | null;
+  measured_categories: number;
+  rule_based_categories: number;
+  categories: RiskCategory[];
+  persisted: boolean;
+}
+
+export interface SimulationLine {
+  name: string;
+  low: number;
+  most_likely: number;
+  high: number;
+  fx_exposed?: boolean;
+}
+
+export interface SimulationRequestBody {
+  country_code: string;
+  currency?: string;
+  lines: SimulationLine[];
+  iterations?: number;
+  seed?: number;
+  fx_volatility_pct?: number;
+  budget?: number;
+}
+
+export interface SimulationResponse {
+  seed: number;
+  persisted: boolean;
+  assumptions: Record<string, unknown> & { fx_volatility_pct: number; fx_volatility_source: string; distribution: string };
+  results: {
+    iterations: number;
+    p10: number;
+    p50: number;
+    p90: number;
+    mean: number;
+    std: number;
+    min: number;
+    max: number;
+    histogram: { from: number; to: number; count: number }[];
+    probability_within_budget?: number | null;
+    sensitivity?: { name: string; share_of_variance: number }[];
+  };
+}
+
+export interface ProposedField {
+  value: unknown;
+  quote: string;
+  method: 'ai' | 'pattern';
+}
+
+export interface UploadedDocumentResponse {
+  id: string | null;
+  persisted: boolean;
+  filename: string;
+  content_type: string;
+  byte_size: number;
+  status: string;
+  extraction_method?: string | null;
+  page_count?: number | null;
+  extraction?: {
+    fields: Record<string, ProposedField>;
+    unsupported_discarded: string[];
+    model?: string | null;
+    warning?: string;
+    note?: string;
+  } | null;
+  error?: string | null;
+  note?: string;
+  created_at?: string;
+}

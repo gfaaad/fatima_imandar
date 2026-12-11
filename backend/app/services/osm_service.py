@@ -4,7 +4,9 @@ Retrieves real mapped businesses, corporate offices, and tech centers from OSM.
 Adheres strictly to OpenStreetMap Acceptable Use Policy, rate limits, and ODbL attribution.
 """
 
+import asyncio
 import math
+import re
 import time
 import logging
 from typing import Dict, List, Optional, Tuple
@@ -138,8 +140,138 @@ def matches_industry(tags: Dict[str, str], name: str, industry: str) -> bool:
     return False
 
 
+PHOTON_URL = "https://photon.komoot.io/api/"
+PHOTON_LABEL = "OpenStreetMap via Photon (fallback)"
+
+_DISK_CACHE = settings.upload_path.parent / "osm_last_good.json"
+
+
+def _disk_cache_get(key: str) -> Optional[list]:
+    if settings.ENVIRONMENT == "test":
+        return None
+    try:
+        import json
+        return json.loads(_DISK_CACHE.read_text(encoding="utf-8")).get(key)
+    except (OSError, ValueError):
+        return None
+
+
+def _disk_cache_put(key: str, items: list) -> None:
+    """Keep the last successful result per search so outages of the free OSM services degrade to dated data."""
+    if settings.ENVIRONMENT == "test":
+        return
+    import json
+    try:
+        data = json.loads(_DISK_CACHE.read_text(encoding="utf-8")) if _DISK_CACHE.exists() else {}
+    except (OSError, ValueError):
+        data = {}
+    data[key] = items
+    try:
+        _DISK_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _DISK_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.replace(_DISK_CACHE)
+    except OSError as exc:
+        logger.warning("Could not write OSM cache: %s", type(exc).__name__)
+
+
+async def _race_overpass(endpoints: List[str], query: str, headers: Dict[str, str]) -> Tuple[Optional[list], Optional[str]]:
+    """Query all Overpass mirrors at once and return the first valid result (public mirrors fail often)."""
+    errors: List[str] = []
+
+    async def one(client: httpx.AsyncClient, endpoint: str) -> list:
+        response = await client.post(endpoint, data={"data": query}, headers=headers)
+        if response.status_code == 429:
+            raise OverpassRateLimitError("rate limited")
+        if "banned" in response.text[:400].lower():
+            raise ValueError("banned")
+        if response.status_code != 200:
+            raise ValueError(f"HTTP {response.status_code}")
+        try:
+            data = response.json()  # overloaded mirrors answer 200 with an HTML error page
+        except ValueError:
+            raise ValueError("non-JSON response")
+        if not isinstance(data, dict) or "elements" not in data:
+            raise ValueError("unexpected payload")
+        return data["elements"]
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0)) as client:
+        tasks = {asyncio.create_task(one(client, ep)): ep for ep in endpoints}
+        rate_limited = False
+        try:
+            for fut in asyncio.as_completed(tasks):
+                try:
+                    return await fut, None
+                except OverpassRateLimitError:
+                    rate_limited = True
+                    errors.append("429")
+                except Exception as exc:  # timeouts, HTTP errors, bad payloads
+                    errors.append(type(exc).__name__ if not str(exc) else str(exc))
+        finally:
+            for t in tasks:
+                t.cancel()
+    if rate_limited and len(errors) == len(endpoints) and all(e == "429" for e in errors):
+        return None, "429"
+    return None, "; ".join(errors[:6])
+
+
+async def _photon_elements(industry: str, country: str, bbox: Tuple[float, float, float, float],
+                           headers: Dict[str, str]) -> Optional[list]:
+    """Fallback: Photon (komoot) text search over OSM offices/coworking within the same box.
+
+    Photon is a text search, so coverage is a subset of what Overpass would return; results
+    are converted to Overpass-shaped elements and labelled with their source.
+    """
+    s, w, n, e = bbox
+    words = [t for t in re.split(r"[^A-Za-z]+", industry) if len(t) > 2][:2] or ["company"]
+    # Few requests per search: Photon is a free community service with fair-use limits.
+    queries = [(words[0], ("osm_tag", "office")), ("company", ("osm_tag", "office")),
+               ("coworking", ("osm_tag", "amenity:coworking_space"))]
+    params_base = {"limit": 50, "bbox": f"{w},{s},{e},{n}", "lat": (s + n) / 2, "lon": (w + e) / 2}
+    elements: Dict[str, dict] = {}
+    ok = False
+    async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as client:
+        async def run(term: str, tag: Tuple[str, str]):
+            r = await client.get(PHOTON_URL, params={**params_base, "q": term, tag[0]: tag[1]}, headers=headers)
+            r.raise_for_status()
+            return r.json().get("features", [])
+        results = await asyncio.gather(*(run(t, f) for t, f in queries), return_exceptions=True)
+    for res in results:
+        if isinstance(res, Exception):
+            continue
+        ok = True
+        for f in res:
+            pr = f.get("properties", {})
+            coords = (f.get("geometry") or {}).get("coordinates") or []
+            if len(coords) != 2 or not pr.get("name"):
+                continue
+            lon, lat = coords
+            if not (s <= lat <= n and w <= lon <= e):
+                continue
+            osm_type = {"N": "node", "W": "way", "R": "relation"}.get(pr.get("osm_type"), "node")
+            tags = {"name": pr["name"], pr.get("osm_key", "office"): pr.get("osm_value", "yes")}
+            for src, dst in (("street", "addr:street"), ("housenumber", "addr:housenumber"),
+                             ("city", "addr:city"), ("postcode", "addr:postcode")):
+                if pr.get(src):
+                    tags[dst] = pr[src]
+            elements[f"{osm_type}{pr.get('osm_id')}"] = {"type": osm_type, "id": pr.get("osm_id"), "lat": lat, "lon": lon, "tags": tags}
+    return list(elements.values()) if ok else None
+
+
+def _user_agent() -> str:
+    """OSM policy: identify the application; include a real contact when configured."""
+    contact = settings.OSM_CONTACT.strip()
+    return f"ARGUS-Expansion-Advisor/1.1 ({contact})" if contact else "ARGUS-Expansion-Advisor/1.1"
+
+
 class OsmService:
-    USER_AGENT = "ARGUS-AI-Expansion-Advisor/1.0 (https://argus.ai; contact: dev@argus.ai)"
+    MIN_RADIUS_M = 1500
+    MAX_RADIUS_M = 8000  # larger bounding boxes time out on public Overpass servers
+
+    @classmethod
+    def effective_radius(cls, radius_meters: int) -> int:
+        return max(cls.MIN_RADIUS_M, min(int(radius_meters), cls.MAX_RADIUS_M))
+
 
     @classmethod
     async def search_competitors(
@@ -165,7 +297,7 @@ class OsmService:
                 return cached_items, True
 
         # Compute bounding box using R-tree indexed spatial queries (sub-2 second execution)
-        search_radius = max(1500, min(radius_meters, 8000))
+        search_radius = cls.effective_radius(radius_meters)
         lat_delta = search_radius / 111320.0
         lng_delta = search_radius / (111320.0 * max(0.1, math.cos(math.radians(lat))))
         s = round(lat - lat_delta, 4)
@@ -183,7 +315,7 @@ out 40;
 """
 
         headers = {
-            "User-Agent": cls.USER_AGENT,
+            "User-Agent": _user_agent(),
             "Accept": "application/json",
         }
 
@@ -195,39 +327,30 @@ out 40;
             if ep not in endpoints_to_try:
                 endpoints_to_try.append(ep)
 
-        raw_elements = None
-        last_error = None
-
-        for endpoint in endpoints_to_try:
-            try:
-                async with httpx.AsyncClient(timeout=8.0) as client:
-                    response = await client.post(
-                        endpoint,
-                        data={"data": overpass_query},
-                        headers=headers,
-                    )
-
-                if response.status_code == 429:
-                    raise OverpassRateLimitError(
-                        "OpenStreetMap Overpass server is busy (rate limit 429). Please wait a moment before querying."
-                    )
-                if response.status_code == 200:
-                    data = response.json()
-                    raw_elements = data.get("elements", [])
-                    break
-                else:
-                    logger.warning(f"Overpass endpoint {endpoint} returned status {response.status_code}")
-                    last_error = f"HTTP {response.status_code}"
-            except OverpassRateLimitError:
-                raise
-            except (httpx.TimeoutException, httpx.RequestError) as exc:
-                logger.warning(f"Failed to query Overpass endpoint {endpoint}: {exc}")
-                last_error = str(exc)
-
+        raw_elements, last_error = await _race_overpass(endpoints_to_try, overpass_query, headers)
+        source_label = "OpenStreetMap Overpass"
         if raw_elements is None:
+            logger.warning("All Overpass endpoints failed (%s); falling back to Photon", last_error)
+            raw_elements = await _photon_elements(industry, country, (s, w, n, e), headers)
+            source_label = PHOTON_LABEL
+        if raw_elements is None:
+            stale = _disk_cache_get(cache_key)
+            if stale:
+                logger.warning("OSM providers unavailable; serving last good result for %s", cache_key)
+                return [CompetitorItem(**it) for it in stale], True
+            if last_error and "banned" in last_error:
+                raise OverpassError(
+                    "overpass-api.de has banned this network's IP address, and the other OpenStreetMap servers are "
+                    "unavailable. Use the Google Places provider (needs GOOGLE_PLACES_API_KEY), set OVERPASS_API_URL to "
+                    "your own Overpass instance, or retry from another network."
+                )
+            if last_error == "429":
+                raise OverpassRateLimitError(
+                    "OpenStreetMap Overpass server is busy (rate limit 429). Please wait a moment before querying."
+                )
             raise OverpassError(
-                f"Public OpenStreetMap Overpass servers are currently under load or unavailable: {last_error}. "
-                "Please wait a few seconds and retry."
+                "Public OpenStreetMap servers (Overpass and Photon) are currently overloaded or unavailable. "
+                "Please retry in a minute."
             )
 
         items: List[CompetitorItem] = []
@@ -281,15 +404,17 @@ out 40;
                 category=category_clean,
                 website_url=website,
                 map_url=map_url,
-                provider="OpenStreetMap Overpass",
+                provider=source_label,
                 retrieved_at=retrieval_iso,
                 place_id=f"osm_{osm_type}_{osm_id}",
             )
 
             # Check if it matches the specific industry
             if matches_industry(tags, name, industry):
+                item.industry_match = True
                 items.append(item)
             else:
+                item.industry_match = False
                 fallback_companies.append(item)
 
         # If specific industry query returned few results, supplement with general corporate offices
@@ -301,4 +426,6 @@ out 40;
         final_items = items[:limit]
 
         _osm_cache[cache_key] = (now, final_items)
+        if final_items:
+            _disk_cache_put(cache_key, [it.model_dump() for it in final_items])
         return final_items, False

@@ -11,12 +11,12 @@ import logging
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.errors import AppError
+
 from app.ml.config import (
-    CANONICAL_COUNTRIES,
     DATASET_AUDIT_PATH,
-    MODEL_ARTIFACT_PATH,
 )
-from app.ml.data_loader import discover_and_audit_datasets
+from app.ml.data_loader import discover_and_audit_datasets, summarize_audit
 from app.ml.model_registry import get_model_metadata, is_model_available
 from app.ml.predict import predict_readiness
 from app.ml.schemas import (
@@ -66,23 +66,14 @@ def predict_ml_readiness(payload: MlProfileRequest) -> MlPredictionResponse:
             country=payload.country,
             weights=payload.weights,
         )
-        return MlPredictionResponse(**prediction)
     except ValueError as val_err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(val_err),
-        )
-    except RuntimeError as run_err:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Inference pipeline error: {run_err}",
-        )
-    except Exception as exc:
-        logger.error(f"Unexpected prediction failure: {exc}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An unexpected error occurred during score prediction.",
-        )
+        # predict_readiness raises ValueError only for messages written for the caller
+        # (unknown country, invalid profile), so it is safe to return.
+        raise AppError(str(val_err), status.HTTP_400_BAD_REQUEST, "invalid_profile")
+    except Exception:
+        logger.exception("ML inference failed")
+        raise AppError("Score prediction failed. Please retry.", 500, "inference_failed")
+    return MlPredictionResponse(**prediction)
 
 
 @router.get(
@@ -116,19 +107,35 @@ def get_model_info() -> ModelMetadataResponse:
     )
 
 
-@router.get(
-    "/dataset-audit",
-    response_model=DatasetAuditResponse,
-    summary="Inspect Dataset Discovery & Quality Audit",
-    description="Scans dataset directory and returns discovery audit, coverage status, and recommendations.",
-)
-def get_dataset_audit() -> DatasetAuditResponse:
-    """Scan and audit datasets in D:\\EDI_Ty\\dataset."""
-    audit_data = discover_and_audit_datasets()
+def _public_audit(audit_data: Dict[str, Any]) -> DatasetAuditResponse:
+    # Never expose absolute server paths to clients.
+    files = [{k: v for k, v in f.items() if k not in {"path", "extracted_to"}} for f in audit_data.get("files", [])]
     return DatasetAuditResponse(
         status=audit_data.get("status", "scanned"),
         datasets_detected=audit_data.get("datasets_detected", 0),
         country_coverage=audit_data.get("country_coverage", {}),
-        files=audit_data.get("files", []),
-        recommendations=audit_data.get("recommendations", []),
+        files=files,
+        recommendations=[r for r in audit_data.get("recommendations", []) if r],
     )
+
+
+@router.get(
+    "/dataset-audit",
+    response_model=DatasetAuditResponse,
+    summary="Latest dataset discovery audit (read-only)",
+)
+def get_dataset_audit() -> DatasetAuditResponse:
+    """Returns the last stored audit. GET never scans, extracts or writes files."""
+    if not DATASET_AUDIT_PATH.exists():
+        raise AppError("No dataset audit has been run yet.", status.HTTP_404_NOT_FOUND, "audit_not_found")
+    raw = json.loads(DATASET_AUDIT_PATH.read_text(encoding="utf-8"))
+    return _public_audit({**summarize_audit(raw), "status": "stored"})
+
+
+@router.post(
+    "/dataset-audit/refresh",
+    response_model=DatasetAuditResponse,
+    summary="Re-scan dataset folders and store a new audit",
+)
+def refresh_dataset_audit() -> DatasetAuditResponse:
+    return _public_audit(discover_and_audit_datasets())

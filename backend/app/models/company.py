@@ -65,6 +65,16 @@ class Company(Base):
         nullable=False,
     )
 
+    # Added by migration 0002_platform
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        sa.Uuid(as_uuid=True), sa.ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(sa.Uuid(as_uuid=True), nullable=True)
+    business_model: Mapped[Optional[str]] = mapped_column(sa.Text, nullable=True)
+    annual_revenue_usd: Mapped[Optional[float]] = mapped_column(sa.Numeric(16, 2), nullable=True)
+    employee_count: Mapped[Optional[int]] = mapped_column(sa.Integer, nullable=True)
+    website: Mapped[Optional[str]] = mapped_column(sa.Text, nullable=True)
+
     # Relationships
     plans: Mapped[List["ExpansionPlan"]] = relationship(
         "ExpansionPlan",

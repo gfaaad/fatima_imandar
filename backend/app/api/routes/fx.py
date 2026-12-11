@@ -2,10 +2,12 @@
 FastAPI routes for Foreign Exchange Reference Rates and Conversions (Frankfurter / ECB).
 """
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
+
+from app.core.errors import AppError
 
 from app.schemas.fx import FxRateResponse, FxConvertRequest, FxConvertResponse
-from app.services.fx_service import FxService
+from app.services.fx_service import FxService, UnsupportedCurrencyError
 
 router = APIRouter(prefix="/fx", tags=["Foreign Exchange"])
 
@@ -17,15 +19,12 @@ router = APIRouter(prefix="/fx", tags=["Foreign Exchange"])
     description="Retrieve European Central Bank reference exchange rates via Frankfurter API with AED pegged rate.",
 )
 async def get_latest_fx_rates(
-    base: str = Query("INR", min_length=3, max_length=3, description="Base currency code (e.g. 'INR', 'USD', 'EUR')")
+    base: str = Query("INR", pattern=r"^[A-Za-z]{3}$", description="Base currency code (e.g. 'INR', 'USD', 'EUR')")
 ):
     try:
         return await FxService.get_latest_rates(base=base)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to retrieve reference exchange rates: {str(exc)}",
-        )
+    except UnsupportedCurrencyError as exc:
+        raise AppError(str(exc), status.HTTP_400_BAD_REQUEST, "unsupported_currency")
 
 
 @router.post(
@@ -41,8 +40,5 @@ async def convert_currency(request: FxConvertRequest):
             from_currency=request.from_currency,
             to_currency=request.to_currency,
         )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to perform currency conversion: {str(exc)}",
-        )
+    except UnsupportedCurrencyError as exc:
+        raise AppError(str(exc), status.HTTP_400_BAD_REQUEST, "unsupported_currency")

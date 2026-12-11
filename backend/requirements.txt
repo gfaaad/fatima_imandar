@@ -1,14 +1,36 @@
-# ARGUS AI Business Expansion Advisor - Backend Dependencies
+# ARGUS backend — runtime dependencies
 fastapi>=0.110.0,<1.0.0
 uvicorn[standard]>=0.28.0,<1.0.0
 sqlalchemy>=2.0.28,<3.0.0
 psycopg2-binary>=2.9.9
+alembic>=1.13.0
 pydantic>=2.6.0,<3.0.0
 pydantic-settings>=2.2.0,<3.0.0
 python-dotenv>=1.0.0
-pytest>=8.0.0
 httpx>=0.27.0
+python-multipart>=0.0.9
+
+# Auth (Supabase JWT verification: HS256 secret or JWKS/ES256)
+PyJWT[crypto]>=2.8.0
+
+# Scheduling, monitoring and documents
+APScheduler>=3.10,<4.0
+beautifulsoup4>=4.12.0
+pypdf>=4.0.0
+python-docx>=1.1.0
+reportlab>=4.0.0
+
+# ML
 scikit-learn>=1.4.0
 pandas>=2.2.0
 numpy>=1.26.0
 joblib>=1.3.0
+
+# Regulatory RAG
+chromadb>=0.5.0
+sentence-transformers>=2.7.0
+google-genai>=1.0.0
+
+# Optional OCR for scanned PDFs (needs the Tesseract binary on PATH):
+# pytesseract>=0.3.10
+# pdf2image>=1.17.0

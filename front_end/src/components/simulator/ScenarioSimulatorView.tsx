@@ -1,214 +1,158 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
-import type { ScenarioResult } from '../../services/scenarioSimulator';
-import { ScenarioSimulatorService } from '../../services/scenarioSimulator';
-import { CurrencyService } from '../../services/currencyService';
-import { Sliders, RefreshCw, AlertTriangle } from 'lucide-react';
+import { COUNTRIES_DATA } from '../../data/countriesData';
+import { CostCalculatorService } from '../../services/costCalculator';
+import { ApiService, type SimulationLine, type SimulationResponse } from '../../services/apiService';
+import { ErrorNote, PlanRequired } from '../common/PlanRequired';
+import { fmtMoney } from '../../utils/format';
+
+/** Seed ranges from the cost model: low −10 %, high +30 % (asymmetric — overruns are likelier than savings). */
+function defaultLines(costs: ReturnType<typeof CostCalculatorService.calculatePlanCosts>): SimulationLine[] {
+  const base: [string, number][] = [
+    ['Initial setup (one-time)', costs.sectionATotalUSD],
+    ['Section B (annual)', costs.sectionBTotalUSD],
+    ['Section C (annual)', costs.sectionCTotalUSD],
+    ['Section D (annual)', costs.sectionDTotalUSD],
+    ['Section E (annual)', costs.sectionETotalUSD],
+  ];
+  return base
+    .filter(([, v]) => v > 0)
+    .map(([name, v]) => ({ name, low: Math.round(v * 0.9), most_likely: Math.round(v), high: Math.round(v * 1.3), fx_exposed: true }));
+}
 
 export const ScenarioSimulatorView: React.FC = () => {
-  const { activePlan, currency } = usePlan();
+  const { activePlan, selectedCountryCode } = usePlan();
+  const country = COUNTRIES_DATA[selectedCountryCode];
+  const seeded = useMemo(
+    () => (country ? defaultLines(CostCalculatorService.calculatePlanCosts(activePlan, country)) : []),
+    [activePlan, country]
+  );
+  const [lines, setLines] = useState<SimulationLine[] | null>(null);
+  const rows = lines ?? seeded;
+  const [iterations, setIterations] = useState(10000);
+  const [seed, setSeed] = useState<string>('42');
+  const [fxOverride, setFxOverride] = useState<string>('');
+  const [budget, setBudget] = useState<string>('');
+  const [result, setResult] = useState<SimulationResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const [targetCountryCode, setTargetCountryCode] = useState(activePlan.targetCountryCode || 'SG');
-  const [additionalForeign, setAdditionalForeign] = useState(5);
-  const [additionalLocal, setAdditionalLocal] = useState(2);
-  const [salaryMultiplier, setSalaryMultiplier] = useState(1.0);
-  const [budgetChangePct, setBudgetChangePct] = useState(0);
-
-  const simulationInput = {
-    targetCountryCode,
-    additionalForeignEmployees: additionalForeign,
-    additionalLocalEmployees: additionalLocal,
-    officeSpaceSqFt: 1000,
-    budgetChangePercentage: budgetChangePct,
-    salaryTierMultiplier: salaryMultiplier,
+  const edit = (i: number, key: keyof SimulationLine, value: string) => {
+    const next = rows.map((r, j) => (j === i ? { ...r, [key]: key === 'name' ? value : Number(value) } : r));
+    setLines(next);
   };
 
-  const result: ScenarioResult = ScenarioSimulatorService.simulate(activePlan, simulationInput);
+  const run = async (planId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(
+        await ApiService.runSimulation(planId, {
+          country_code: selectedCountryCode,
+          currency: 'USD',
+          lines: rows,
+          iterations,
+          seed: seed === '' ? undefined : Number(seed),
+          fx_volatility_pct: fxOverride === '' ? undefined : Number(fxOverride),
+          budget: budget === '' ? undefined : Number(budget),
+        })
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const maxCount = result ? Math.max(...result.results.histogram.map((h) => h.count), 1) : 1;
+  const input = { width: '100%', padding: 6, fontSize: 13 } as const;
 
   return (
     <div>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 800 }}>"WHAT IF?" Scenario Simulator</h1>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-          Test strategic changes in team headcount, foreign worker ratios, budget, and salary levels to recalculate Readiness Scores and Cost Deltas in real time.
-        </p>
-      </div>
-
-      <div className="grid-2">
-        {/* Controls Panel */}
-        <div className="argus-card">
-          <div className="card-header-flex">
-            <div className="card-title">
-              <Sliders size={20} color="var(--accent-blue)" />
-              <span>SIMULATION PARAMETERS</span>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Target Destination</label>
-            <select
-              className="form-select"
-              value={targetCountryCode}
-              onChange={(e) => setTargetCountryCode(e.target.value)}
-            >
-              <option value="SG">🇸🇬 Singapore</option>
-              <option value="AE">🇦🇪 United Arab Emirates</option>
-              <option value="DE">🇩🇪 Germany</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <div className="flex-between">
-              <label className="form-label">Additional Foreign Workers</label>
-              <strong className="text-mono">+{additionalForeign} Employees</strong>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="25"
-              value={additionalForeign}
-              onChange={(e) => setAdditionalForeign(parseInt(e.target.value))}
-              style={{ width: '100%' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <div className="flex-between">
-              <label className="form-label">Additional Local Workers</label>
-              <strong className="text-mono">+{additionalLocal} Employees</strong>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="20"
-              value={additionalLocal}
-              onChange={(e) => setAdditionalLocal(parseInt(e.target.value))}
-              style={{ width: '100%' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <div className="flex-between">
-              <label className="form-label">Salary Benchmark Tier</label>
-              <strong className="text-mono">{(salaryMultiplier * 100).toFixed(0)}%</strong>
-            </div>
-            <input
-              type="range"
-              min="0.8"
-              max="1.5"
-              step="0.05"
-              value={salaryMultiplier}
-              onChange={(e) => setSalaryMultiplier(parseFloat(e.target.value))}
-              style={{ width: '100%' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <div className="flex-between">
-              <label className="form-label">Budget Scale Shift (%)</label>
-              <strong className="text-mono">{budgetChangePct >= 0 ? `+${budgetChangePct}%` : `${budgetChangePct}%`}</strong>
-            </div>
-            <input
-              type="range"
-              min="-30"
-              max="50"
-              step="5"
-              value={budgetChangePct}
-              onChange={(e) => setBudgetChangePct(parseInt(e.target.value))}
-              style={{ width: '100%' }}
-            />
-          </div>
-        </div>
-
-        {/* Dynamic Results Display */}
-        <div className="argus-card" style={{ border: '1px solid rgba(59, 130, 246, 0.4)', backgroundColor: 'var(--bg-card)' }}>
-          <div className="card-header-flex">
-            <div className="card-title">
-              <RefreshCw size={20} color="var(--accent-green)" />
-              <span>SIMULATED OUTCOME & SCORE RECALCULATION</span>
-            </div>
-          </div>
-
-          {/* Scores Comparison */}
-          <div className="grid-2" style={{ marginBottom: '24px' }}>
-            <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                ORIGINAL READINESS SCORE
+      <h1 style={{ fontSize: 24, fontWeight: 800 }}>Monte Carlo cost simulation</h1>
+      <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
+        First-year cost for <strong>{selectedCountryCode}</strong> (USD). Each line is drawn from a triangular distribution;
+        FX-exposed lines get a currency shock sized by measured ECB volatility unless you override it. Starting ranges are
+        the cost model's estimate −10 % / +30 %: replace them with your own quotes.
+      </p>
+      <PlanRequired>
+        {(planId) => (
+          <>
+            <div className="argus-card" style={{ marginBottom: 16, overflowX: 'auto' }}>
+              <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left' }}>
+                    <th>Cost line</th><th>Low</th><th>Most likely</th><th>High</th><th>FX exposed</th><th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={i}>
+                      <td><input aria-label="Line name" style={input} value={r.name} onChange={(e) => edit(i, 'name', e.target.value)} /></td>
+                      {(['low', 'most_likely', 'high'] as const).map((k) => (
+                        <td key={k}><input aria-label={k} type="number" min={0} style={input} value={r[k]} onChange={(e) => edit(i, k, e.target.value)} /></td>
+                      ))}
+                      <td style={{ textAlign: 'center' }}>
+                        <input type="checkbox" aria-label="FX exposed" checked={r.fx_exposed !== false}
+                          onChange={(e) => setLines(rows.map((x, j) => (j === i ? { ...x, fx_exposed: e.target.checked } : x)))} />
+                      </td>
+                      <td><button className="btn-secondary" onClick={() => setLines(rows.filter((_, j) => j !== i))}>Remove</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button className="btn-secondary" style={{ marginTop: 8 }}
+                onClick={() => setLines([...rows, { name: 'New line', low: 0, most_likely: 0, high: 0, fx_exposed: true }])}>
+                Add line
+              </button>
+              <div className="grid-3" style={{ marginTop: 12, gap: 12 }}>
+                <label style={{ fontSize: 12 }}>Iterations
+                  <input type="number" min={100} max={100000} style={input} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} /></label>
+                <label style={{ fontSize: 12 }}>Seed (same seed → same result)
+                  <input type="number" min={0} style={input} value={seed} onChange={(e) => setSeed(e.target.value)} /></label>
+                <label style={{ fontSize: 12 }}>FX volatility % (blank = measured)
+                  <input type="number" min={0} max={100} style={input} value={fxOverride} onChange={(e) => setFxOverride(e.target.value)} /></label>
+                <label style={{ fontSize: 12 }}>Budget USD (optional)
+                  <input type="number" min={0} style={input} value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
               </div>
-              <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)' }} className="text-mono">
-                {result.originalScore} / 100
+              <button className="btn-primary" style={{ marginTop: 12 }} disabled={busy || rows.length === 0} onClick={() => run(planId)}>
+                {busy ? 'Simulating…' : 'Run simulation'}
+              </button>
+            </div>
+            <ErrorNote error={error} />
+            {result && (
+              <div className="argus-card">
+                <div className="grid-3" style={{ marginBottom: 12 }}>
+                  {(['p10', 'p50', 'p90'] as const).map((k) => (
+                    <div key={k}>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{k.toUpperCase()}</div>
+                      <div style={{ fontSize: 22, fontWeight: 800 }}>{fmtMoney(result.results[k])}</div>
+                    </div>
+                  ))}
+                </div>
+                {result.results.probability_within_budget != null && (
+                  <p style={{ fontSize: 13 }}>Probability of staying within budget: <strong>{(result.results.probability_within_budget * 100).toFixed(1)} %</strong></p>
+                )}
+                <div aria-label="Distribution of simulated totals" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120, margin: '12px 0' }}>
+                  {result.results.histogram.map((h, i) => (
+                    <div key={i} title={`${fmtMoney(h.from)} – ${fmtMoney(h.to)}: ${h.count}`}
+                      style={{ flex: 1, height: `${(h.count / maxCount) * 100}%`, background: 'var(--accent-blue)', opacity: 0.75 }} />
+                  ))}
+                </div>
+                {result.results.sensitivity && (
+                  <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Biggest drivers of uncertainty: {result.results.sensitivity.slice(0, 3).map((s) => `${s.name} (${(s.share_of_variance * 100).toFixed(0)} % of variance)`).join(', ')}
+                  </p>
+                )}
+                <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  Seed {result.seed} · {result.results.iterations.toLocaleString()} iterations · FX σ {result.assumptions.fx_volatility_pct}% ({result.assumptions.fx_volatility_source}) ·{' '}
+                  {result.persisted ? 'saved to plan history' : 'not stored (no workspace)'}
+                </p>
               </div>
-            </div>
-
-            <div
-              style={{
-                padding: '16px',
-                backgroundColor: result.scoreDelta >= 0 ? 'var(--accent-green-bg)' : 'var(--accent-red-bg)',
-                borderRadius: '6px',
-                textAlign: 'center',
-                border: `1px solid ${result.scoreDelta >= 0 ? 'var(--accent-green-border)' : 'var(--accent-red-border)'}`,
-              }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                SIMULATED SCORE
-              </div>
-              <div
-                style={{
-                  fontSize: '32px',
-                  fontWeight: 800,
-                  color: result.scoreDelta >= 0 ? 'var(--accent-green)' : 'var(--accent-red)',
-                }}
-                className="text-mono"
-              >
-                {result.newScore} / 100
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: result.scoreDelta >= 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                {result.scoreDelta >= 0 ? `+${result.scoreDelta} pts shift` : `${result.scoreDelta} pts shift`}
-              </div>
-            </div>
-          </div>
-
-          {/* Financial Delta */}
-          <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', marginBottom: '20px', border: '1px solid var(--border-subtle)' }}>
-            <div className="flex-between" style={{ fontSize: '13px', marginBottom: '4px' }}>
-              <span>Original 1st Year Cost:</span>
-              <strong className="text-mono">
-                {CurrencyService.format(CurrencyService.convert(result.originalFirstYearCostUSD, 'USD', currency), currency)}
-              </strong>
-            </div>
-            <div className="flex-between" style={{ fontSize: '13px', marginBottom: '4px' }}>
-              <span>Simulated 1st Year Cost:</span>
-              <strong className="text-mono">
-                {CurrencyService.format(CurrencyService.convert(result.newFirstYearCostUSD, 'USD', currency), currency)}
-              </strong>
-            </div>
-            <div className="flex-between" style={{ fontSize: '14px', borderTop: '1px solid var(--border-color)', paddingTop: '8px' }}>
-              <span>Financial Impact (Delta):</span>
-              <strong className="text-mono" style={{ color: result.costDeltaUSD > 0 ? 'var(--accent-amber)' : 'var(--accent-green)' }}>
-                +{CurrencyService.format(CurrencyService.convert(result.costDeltaUSD, 'USD', currency), currency)}
-              </strong>
-            </div>
-          </div>
-
-          {/* Risk Shift Alert */}
-          <div
-            style={{
-              padding: '12px 16px',
-              backgroundColor: 'var(--accent-amber-bg)',
-              border: '1px solid var(--accent-amber-border)',
-              borderRadius: '6px',
-              fontSize: '12px',
-              color: 'var(--accent-amber)',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '8px',
-            }}
-          >
-            <AlertTriangle size={16} style={{ marginTop: '2px' }} />
-            <span>{result.riskShiftMessage}</span>
-          </div>
-        </div>
-      </div>
+            )}
+          </>
+        )}
+      </PlanRequired>
     </div>
   );
 };

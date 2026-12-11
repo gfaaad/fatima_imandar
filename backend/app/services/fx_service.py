@@ -31,54 +31,85 @@ FALLBACK_INR_RATES = {
 }
 
 
+class UnsupportedCurrencyError(ValueError):
+    pass
+
+
+def _fallback_rates(base: str) -> Optional[Dict[str, float]]:
+    """Re-express the INR-relative reference table relative to `base`.
+
+    Returns None if `base` is not in the reference table.
+    """
+    if base not in FALLBACK_INR_RATES:
+        return None
+    base_per_inr = FALLBACK_INR_RATES[base]
+    return {cur: round(val / base_per_inr, 6) for cur, val in FALLBACK_INR_RATES.items()}
+
+
 class FxService:
 
     @classmethod
     async def get_latest_rates(cls, base: str = "INR") -> FxRateResponse:
         """
-        Fetch latest reference exchange rates from Frankfurter API with local TTL cache.
+        Fetch latest ECB reference rates from Frankfurter with a TTL cache.
+
+        On provider failure, built-in reference rates are returned with
+        `is_fallback=True`; they are cached only briefly (CACHE_TTL_FAILURE).
         """
         base_clean = base.strip().upper()
         now = time.time()
 
         if base_clean in _fx_cache:
             ts, cached_rates = _fx_cache[base_clean]
-            if now - ts < settings.CACHE_TTL_FX:
-                logger.info(f"Serving FX rates for {base_clean} from cache")
-                return cached_rates
+            ttl = settings.CACHE_TTL_FAILURE if cached_rates.is_fallback else settings.CACHE_TTL_FX
+            if now - ts < ttl:
+                return cached_rates.model_copy(update={"cached": True})
 
         retrieval_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         rates: Dict[str, float] = {}
         rate_date = time.strftime("%Y-%m-%d", time.gmtime())
         source_note = "European Central Bank via Frankfurter API (AED pegged to USD via CBUAE)"
+        is_fallback = False
 
         try:
-            url = f"{settings.FRANKFURTER_API_URL}/latest?base={base_clean}"
+            url = f"{settings.FRANKFURTER_API_URL}/latest"
             async with httpx.AsyncClient(timeout=settings.HTTP_TIMEOUT_SECONDS) as client:
-                res = await client.get(url)
-
+                res = await client.get(url, params={"base": base_clean})
             if res.status_code == 200:
                 data = res.json()
                 rate_date = data.get("date", rate_date)
-                raw_rates = data.get("rates", {})
                 rates[base_clean] = 1.0
-                for curr, val in raw_rates.items():
+                for curr, val in data.get("rates", {}).items():
                     rates[curr] = float(val)
-
-                # Compute AED if USD is present
+                # The ECB does not publish AED; derive it from the official USD peg.
                 if "USD" in rates and "AED" not in rates:
                     rates["AED"] = round(rates["USD"] * AED_USD_PEG, 6)
-                elif base_clean == "USD" and "AED" not in rates:
-                    rates["AED"] = AED_USD_PEG
+            elif res.status_code in (400, 404, 422) and base_clean == "AED":
+                # AED as a base: derive from USD rates through the peg.
+                usd = await cls.get_latest_rates("USD")
+                rates = {cur: round(val / AED_USD_PEG, 6) for cur, val in usd.rates.items()}
+                rates["AED"] = 1.0
+                rate_date, source_note, is_fallback = usd.date, usd.source, usd.is_fallback
+            elif res.status_code in (400, 404, 422):
+                raise UnsupportedCurrencyError(f"Currency '{base_clean}' is not supported by the rate provider.")
             else:
-                logger.warning(f"Frankfurter API returned {res.status_code}, using fallback rates.")
-                rates = FALLBACK_INR_RATES.copy()
-                source_note += " [Fallback Benchmarks]"
-
+                logger.warning("Frankfurter API returned %s; using reference rates.", res.status_code)
+                is_fallback = True
+        except UnsupportedCurrencyError:
+            raise
         except Exception as exc:
-            logger.warning(f"Failed to fetch live FX from Frankfurter: {exc}, using fallback rates.")
-            rates = FALLBACK_INR_RATES.copy()
-            source_note += " [Fallback Benchmarks]"
+            logger.warning("Failed to fetch live FX from Frankfurter: %s; using reference rates.", type(exc).__name__)
+            is_fallback = True
+
+        if is_fallback and not rates:
+            fb = _fallback_rates(base_clean)
+            if fb is None:
+                raise UnsupportedCurrencyError(
+                    f"Live rates are unavailable and '{base_clean}' has no built-in reference rate."
+                )
+            rates = fb
+            rate_date = "reference"
+            source_note = "Built-in reference rates (live provider unavailable; not current market rates)"
 
         response = FxRateResponse(
             base=base_clean,
@@ -87,8 +118,8 @@ class FxService:
             source=source_note,
             retrieved_at=retrieval_iso,
             cached=False,
+            is_fallback=is_fallback,
         )
-
         _fx_cache[base_clean] = (now, response)
         return response
 
@@ -99,56 +130,34 @@ class FxService:
         from_currency: str,
         to_currency: str,
     ) -> FxConvertResponse:
-        """
-        Convert monetary amount from source currency to target currency using ECB/Frankfurter reference rates.
-        """
+        """Convert an amount using the source currency's reference rate table."""
         src = from_currency.strip().upper()
         tgt = to_currency.strip().upper()
-
         retrieval_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
         if src == tgt:
             return FxConvertResponse(
-                source_currency=src,
-                target_currency=tgt,
-                amount=amount,
-                converted_amount=round(amount, 2),
-                rate=1.0,
+                source_currency=src, target_currency=tgt, amount=amount,
+                converted_amount=round(amount, 2), rate=1.0,
                 date=time.strftime("%Y-%m-%d", time.gmtime()),
-                source="Direct 1:1 Identity",
-                disclaimer="Exact identity conversion.",
+                source="Identity conversion", disclaimer="Same currency.",
                 retrieved_at=retrieval_iso,
             )
 
-        # Fetch rates based on source currency
         fx_rates = await cls.get_latest_rates(base=src)
-
-        if tgt in fx_rates.rates:
-            rate = fx_rates.rates[tgt]
-        elif src == "AED" and tgt == "USD":
-            rate = 1.0 / AED_USD_PEG
-        elif src == "AED":
-            # Convert AED -> USD -> target
-            usd_rates = await cls.get_latest_rates(base="USD")
-            rate_usd_to_tgt = usd_rates.rates.get(tgt, 1.0)
-            rate = (1.0 / AED_USD_PEG) * rate_usd_to_tgt
-        else:
-            # Indirect conversion via USD
-            usd_rates = await cls.get_latest_rates(base="USD")
-            rate_src_to_usd = fx_rates.rates.get("USD", 1.0)
-            rate_usd_to_tgt = usd_rates.rates.get(tgt, 1.0)
-            rate = rate_src_to_usd * rate_usd_to_tgt
-
-        converted_amount = round(amount * rate, 2)
+        if tgt not in fx_rates.rates:
+            raise UnsupportedCurrencyError(f"No exchange rate available from {src} to {tgt}.")
+        rate = fx_rates.rates[tgt]
 
         return FxConvertResponse(
             source_currency=src,
             target_currency=tgt,
             amount=amount,
-            converted_amount=converted_amount,
+            converted_amount=round(amount * rate, 2),
             rate=round(rate, 6),
             date=fx_rates.date,
             source=fx_rates.source,
             disclaimer=fx_rates.disclaimer,
             retrieved_at=retrieval_iso,
+            is_fallback=fx_rates.is_fallback,
         )

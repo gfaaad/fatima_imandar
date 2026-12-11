@@ -1,0 +1,244 @@
+TITLE: Basics of Corporate Income Tax
+SOURCE_URL: https://www.iras.gov.sg/taxes/corporate-income-tax/basics-of-corporate-income-tax
+AUTHORITY: IRAS
+RETRIEVED_AT: 2026-12-11
+---
+All companies must file their YA 2026 Corporate Income Tax Return by the
+deadline of 30 Nov 2026 at
+mytax.iras.gov.sg
+. This includes companies that did not carry on business or incurred a loss in the financial year 2025.
+Directors are responsible for timely and accurate filing of your company’s Income Tax Return, even when a tax agent has been engaged. Late filing or non-filing may result in
+penalties of up to $5,000
+.
+On this page:
+How to file your Corporate Income Tax Return
+File online at
+mytax.iras.gov.sg
+Before you begin, complete these 3 steps:
+Step 1: Ensure Corppass authorisation has been set up
+To file your Corporate Income Tax Return via
+mytax.iras.gov.sg
+, your employee or tax agent must have Corppass authorisation as an 'Approver' for the 'Corporate
+Tax (Filing and Application)' digital service. For step-by-step guides on Corppass authorisation, refer to
+go.gov.sg/corppassauth
+.
+If you are facing difficulties logging in or accessing Corporate Tax digital services on myTax Portal, please use the
+myTax Portal Troubleshooting Assistant (Corporate Tax)
+for instant step-by-step troubleshooting guidance on common login and access issues.
+Step 2: Identify the simplified Corporate Income Tax form you may qualify for
+Most companies benefit from simplified filing using Form C-S or Form C-S (Lite)
+, which reduces the information required to complete their return.
+Meeting the criteria below allows your company to file using a simplified form.
+Form C-S
+– if your company meets
+these criteria:
+Is incorporated in Singapore;
+Has an annual revenue of $5 million or below;
+Derives income taxable at the prevailing Corporate Income Tax rate of 17%; and
+Is not claiming the following:
+Carry-back of Current Year Capital Allowances/ Losses
+Group Relief
+Investment Allowance
+Foreign Tax Credit and Tax Deducted at Source
+Tip: Automating your Corporate Income Tax filing
+Form C-S filers can adopt
+#SeamlessFilingFromSoftware (#SFFS)
+to automate the preparation and filing of Form C-S directly from your accounting software.
+The entire filing
+process including Corppass authentication is linked to IRAS’ systems.
+This saves you time and reduces filing errors. Learn more about
+#SFFS
+.
+Form C-S (Lite)
+– if your company qualifies for
+Form C-S and has annual revenue of $200,000 or below
+. It requires only six essential fields to be completed.
+Form for Dormant Company
+– if your company did not carry on business and had no income in the financial year. It requires only two essential declarations.
+Form C
+– for companies that do not qualify to file Form C-S, Form C-S (Lite) or Form for Dormant Company. Financial statements, tax computations and supporting schedules must be filed together with Form C.
+Step 3: Determine your YA 2026 filing requirements
+All companies are required to file their YA 2026 Corporate Income Tax Return by
+30 Nov 2026
+unless the company has been granted a waiver to file Form C-S/ Form C-S (Lite)/ Form C.
+The scenarios below explain whether filing is required, based on your company’s circumstances.
+Scenarios
+Do I need to file YA 2026 by 30 Nov 2026?
+Company was newly incorporated in 2025
+Yes, if your company closed its first set of financial statements in 2025
+and
+derived income or started business in 2025.
+No, if your company:
+closed its first set of accounts but did not commence business/ receive income in 2025;
+or
+Did not close its first set of accounts in 2025
+Visit our
+Basic Guide to Corporate Income Tax for Companies
+for
+first-time filing help.
+Company was in a loss position for financial year 2025
+Yes, as long as you carried on business and/or received income during the year
+Company was dormant for financial year 2025
+Depends on your company’s status.
+Check your status via "Update Corporate Profile" in
+mytax.iras.gov.sg
+:
+“No Business Done”: No filing required
+as waiver to file Corporate Income Tax returns has been granted to the company
+“Active”: File
+using Form for Dormant Company
+Company’s YA 2025 tax assessment is under IRAS review
+Yes, using the pre-filled brought forward amounts from your YA 2025 tax return.
+Learn more about the
+Corporate Income Tax Return review process
+If your company was granted a waiver to file Corporate Income Tax returns but has recommenced business, check your company status via "Update Corporate Profile" in
+mytax.iras.gov.sg
+.
+If it shows "No Business Done", submit the
+Recommencement of Business form
+to request for your Income Tax Return.
+Guides and support available for filing your return
+As you file Form C-S/ Form C-S (Lite)/ Form C at
+mytax.iras.gov.sg
+, click on the iHelp icon <
+> if you require on-the-spot guidance.
+Access the relevant guides for step-by-step assistance with your Corporate Income Tax Return filing:
+Form C-S/ Form C-S (Lite)
+Form C
+How to File Form C-S/ Form C-S (Lite)
+User Guide - Form C-S/ Form C-S (Lite) (Company)
+(PDF, 2.9MB)
+Explanatory Notes - Form C-S
+(PDF, 462KB)
+FAQs - File Form C-S/ Form C-S (Lite)
+(PDF, 534KB)
+Step-by-Step Video Guide - Form C-S
+(6m 50s)
+How to File Form C
+User Guide - Form C (Company)
+(PDF, 2.9MB)
+Explanatory Notes - Form C
+(PDF, 492KB)
+FAQs - Form C
+(PDF, 548KB)
+Learn the basics
+Watch our convenient, bite-sized
+e-Learning videos
+to learn more about the basics of Corporate Income Tax.
+How to calculate your company’s Corporate Income Taxes
+Use the
+IRAS Basic Corporate Income Tax Calculator
+to calculate your company’s tax payable. The calculator also includes explanatory notes to guide you through the tax computation process and provides validation checks against common errors.
+What is considered taxable income and deductible expenses
+Taxable income
+refers to:
+Gains or profits from any trade or business
+Income from investment such as dividends, interest and rental
+Royalties, premiums and any other profits from property
+Other gains that are revenue in nature
+Such income is taxed when it is:
+Accrued in or derived from Singapore; or
+Received in Singapore from outside Singapore
+Learn more about
+taxable and non-taxable income
+or watch this video
+on the
+Taxability of Income (5m 44s)
+.
+Deductible expenses
+are those "wholly and exclusively" incurred in the production of income.
+Learn more about the
+deductibility of expenses
+or
+watch this video on the
+Tax Deductibility of Expenses (4m 59s)
+.
+You may also use the
+Business Expense Deductibility Checker
+to check on the tax deductibility of certain common business expenses, giving you greater clarity and confidence when
+you are preparing your tax computation.
+Tax reliefs available to your company
+Your company may be eligible for the tax exemption scheme for new start-up companies or partial tax exemption scheme for companies.
+View
+Corporate Income Tax Rate, Rebates & Tax Exemption Schemes
+or learn more through our e-Learning video on the
+Common Tax Reliefs That Help Reduce Tax Bills (6m 35s)
+.
+Common filing mistakes to avoid
+Common filing errors include:
+Claiming non-deductible expenses (e.g. S-plated cars, interest on non-income producing assets)
+Understating income or overstating expenses due to poor record keeping (e.g. omission of receipts, invoices or cash transactions)
+Use our
+Record Keeping Assistant
+(XLSX, 549KB) to help you keep and organise your business records for tax preparation if you are eligible to file Form C-S (Lite).
+Not updating the functional currency in the company’s
+Corporate Profile
+when adopting a non-Singapore Dollar functional currency
+For Form C-S (Lite) filers:
+Completing the "Adjusted Profit/Loss before Capital Allowances" field incorrectly
+It refers to the company’s profit/loss
+after
+making any necessary tax adjustments and should match your net profit/loss
+before tax if you haven't made any tax adjustments. It does not refer to the amount of tax adjustments for the YA.
+View
+common Corporate Income Tax Return filing mistakes
+or
+watch this e-Learning video on the
+Common Tax Filing Mistakes and the Voluntary Disclosure Programme (7m 47s)
+.
+Tax computation for investment holding companies
+An investment holding company is a company that owns investments such as properties and shares for long term investment, and derives investment income (non-trade income) such as dividend, interest or rental income.
+Learn how to prepare the tax computation for your
+investment holding company
+.
+How to view your Corporate Income Tax filing status
+You can check your company’s Corporate Income Tax filing and assessment status at
+mytax.iras.gov.sg
+or via the
+IRAS Bot
+, which will be available from 3 working days after you have filed your Form C-S/ Form C-S (Lite)/ Form C.
+Once IRAS reviews your company’s Corporate Income Tax submission, you will receive the tax bill, also known as the Notice of Assessment (NOA). You may retrieve a copy via the
+View Corporate Tax Notices/ Letters
+digital service at
+mytax.iras.gov.sg
+.
+View the
+IRAS tax assessment process
+for an overview of the review cycle and timeline.
+Making changes to your tax filing or objecting to your tax assessment
+If you need to revise your tax return or object to your assessment, use the
+Revise/ Object to Assessment
+digital service at
+mytax.iras.gov.sg
+.
+Submit your revision or objection within 2 months from the date of the Notice of Assessment.
+Learn more about
+making changes to your company’s tax submission
+[NEW!]
+In line with IRAS’ ongoing efforts to digitalise our interactions with taxpayers, IRAS plans to require all companies to use the
+Revise/ Object to Assessment
+digital service to submit objections and revisions to their Corporate Income Tax assessments from 1 Jul 2027. This change will be included in the Finance (Income Taxes) Bill 2026, which will undergo public consultation.
+How to pay your Corporate Income Tax
+GIRO
+is the preferred method for tax payment. Alternatively, you can also pay via PayNow QR, AXS, Internet Banking and other electronic payment modes. Learn more about the
+payment methods for Corporate Income Tax
+.
+Payment must be made
+within 1 month
+from the date of the Notice of Assessment, even if you have filed a revision or objection.
+If you are expecting a refund
+Tax credits are automatically refunded via GIRO or PayNow Corporate within 30 days from the date the credit arose. You do not need to submit a claim.
+If your company pays taxes through GIRO from its own bank account, you will receive the refund to the same bank account. Otherwise, the refund will be processed via PayNow Corporate.
+Learn more about
+tax refunds
+.
+Why filing on time and accurately matters
+We encourage you to file early. Filing on time and accurately helps your company receive its tax assessment promptly and avoid unnecessary follow ups.
+Companies that fail to file their Corporate Income Tax Returns
+on time and accurately may
+face penalties, including fines and summons in court
+.
+Pages
+Guidance on Filing Form C-S/ Form C-S (Lite)/ Form C
+Pages
+Basic Guide to Corporate Income Tax for Companies

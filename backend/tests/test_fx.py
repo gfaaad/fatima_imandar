@@ -116,4 +116,5 @@ def test_frankfurter_error_fallback_handling():
         data = response.json()
         assert "INR" in data["rates"]
         assert "SGD" in data["rates"]
-        assert "Fallback" in data["source"]
+        assert data["is_fallback"] is True
+        assert "not current market rates" in data["source"]

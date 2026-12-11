@@ -224,39 +224,28 @@ def scan_and_audit_datasets(dataset_path: Optional[Path] = None) -> Dict[str, An
     return audit_summary
 
 
-def discover_and_audit_datasets(dataset_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Alias for scan_and_audit_datasets providing structured coverage for API response."""
-    raw = scan_and_audit_datasets(dataset_path)
-
-    # Calculate country coverage from audited files
-    sg_found = any(
-        "SG" in f.get("country_distribution", {}).get(c, {})
-        for f in raw.get("files", [])
-        for c in f.get("detected_country_cols", [])
-    )
-    ae_found = any(
-        "AE" in f.get("country_distribution", {}).get(c, {})
-        for f in raw.get("files", [])
-        for c in f.get("detected_country_cols", [])
-    )
-    de_found = any(
-        "DE" in f.get("country_distribution", {}).get(c, {})
-        for f in raw.get("files", [])
-        for c in f.get("detected_country_cols", [])
-    )
+def summarize_audit(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """API-ready summary of a raw scan (country coverage per canonical market)."""
+    def found(code: str) -> bool:
+        return any(
+            code in f.get("country_distribution", {}).get(c, {})
+            for f in raw.get("files", [])
+            for c in f.get("detected_country_cols", [])
+        )
 
     return {
         "status": "audited",
         "datasets_detected": raw.get("total_files_discovered", 0),
-        "country_coverage": {
-            "SG": sg_found,
-            "AE": ae_found,
-            "DE": de_found,
-        },
+        "country_coverage": {code: found(code) for code in ("SG", "AE", "DE")},
         "has_empirical_readiness_target": raw.get("has_empirical_readiness_target", False),
         "files": raw.get("files", []),
         "recommendations": [raw.get("recommendation", "")],
     }
+
+
+def discover_and_audit_datasets(dataset_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Scan (writes the audit file) and return the API-ready summary."""
+    return summarize_audit(scan_and_audit_datasets(dataset_path))
 
 
 if __name__ == "__main__":

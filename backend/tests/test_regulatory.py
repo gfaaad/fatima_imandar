@@ -19,7 +19,7 @@ def test_query_regulatory_singapore(client: TestClient):
     assert data["mode"] in ["retrieval_only", "retrieval_augmented"]
     assert "answer" in data and len(data["answer"]) > 0
     assert "disclaimer" in data and "legal" in data["disclaimer"].lower()
-    assert data["supported_countries"] == ["SG"]
+    assert {"SG", "AE", "DE"} <= set(data["supported_countries"])
     assert len(data["chunks"]) > 0
 
     first_chunk = data["chunks"][0]
@@ -33,16 +33,17 @@ def test_query_regulatory_unsupported_country_advisory(client: TestClient):
     """Verify clear disclosure and advisory when querying jurisdictions without indexed statutory guides."""
     payload = {
         "query": "What are the commercial registration requirements?",
-        "country_code": "DE",
+        "country_code": "FR",
         "top_k": 3,
     }
     response = client.post("/api/v1/regulatory/query", json=payload)
     assert response.status_code == 200
     data = response.json()
 
-    assert data["country_code"] == "DE"
-    assert "notice" in data and data["notice"] is not None
-    assert "DE" in data["notice"] or "Germany" in data["answer"]
+    assert data["country_code"] == "FR"
+    assert data["mode"] == "unsupported"
+    assert data["chunks"] == []
+    assert data["notice"]
 
 
 def test_query_regulatory_validation_error(client: TestClient):

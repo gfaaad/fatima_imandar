@@ -30,7 +30,7 @@ from app.ml.target_builder import calculate_rule_based_teacher_score
 from app.ml.predict import predict_readiness
 from app.ml.model_registry import get_model_and_metadata
 from app.ml.feature_engineering import extract_features_from_dict
-from app.services.rag_service import _get_embedding_model, _get_chroma_collection
+from app.services.rag_service import _get_embedding_model, _get_collection
 
 
 def get_process_memory_mb() -> float:
@@ -227,7 +227,7 @@ def run_benchmark() -> Dict[str, Any]:
     # -------------------------------------------------------------------------
     print("Running Benchmark 4: Local RAG Vector Retrieval (50 evaluations)...")
     embedding_model = _get_embedding_model()
-    collection = _get_chroma_collection()
+    collection = _get_collection("SG")
 
     rag_queries = [
         "Can a foreign company expand into Singapore?",

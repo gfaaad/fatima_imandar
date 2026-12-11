@@ -1,104 +1,133 @@
 import React, { useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
-import { COUNTRIES_DATA } from '../../data/countriesData';
-import type { DocumentItem } from '../../types';
-import { Upload } from 'lucide-react';
+import { ApiService, isPersistedId, type UploadedDocumentResponse } from '../../services/apiService';
+import type { StartupProfile } from '../../types';
+import { ErrorNote } from '../common/PlanRequired';
+
+const LABELS: Record<string, string> = {
+  company_name: 'Company name',
+  industry: 'Industry',
+  headquarters_country: 'Headquarters country',
+  annual_revenue_usd: 'Annual revenue (USD)',
+  employee_count: 'Employees',
+  target_countries: 'Target countries',
+  expansion_budget: 'Expansion budget',
+  timeline: 'Timeline',
+  roles_to_hire: 'Roles to hire',
+};
+
+/** Fields that map directly onto the company profile; the rest are shown for reference only. */
+const APPLY: Record<string, (v: unknown) => Partial<StartupProfile> | null> = {
+  company_name: (v) => (typeof v === 'string' ? { name: v } : null),
+  headquarters_country: (v) => (typeof v === 'string' ? { currentCountry: v } : null),
+  annual_revenue_usd: (v) => (Number.isFinite(Number(v)) ? { annualRevenueUSD: Number(v) } : null),
+  employee_count: (v) => (Number.isInteger(Number(v)) ? { currentEmployees: Number(v) } : null),
+  timeline: (v) => (typeof v === 'string' ? { timeline: v } : null),
+};
+
+const show = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v));
 
 export const DocumentsView: React.FC = () => {
-  const { selectedCountryCode } = usePlan();
-  const country = COUNTRIES_DATA[selectedCountryCode] || COUNTRIES_DATA['SG'];
+  const { activePlan, updatePlan } = usePlan();
+  const [doc, setDoc] = useState<UploadedDocumentResponse | null>(null);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
-  const [documents, setDocuments] = useState<DocumentItem[]>([
-    { id: 'doc-1', category: 'Founder', name: 'Passports of Founders / UBOs (>25% shareholding)', isMandatory: true, purpose: 'KYC & Director Verification', authority: country.code === 'SG' ? 'ACRA BizFile+' : 'DED Dubai', status: 'Completed' },
-    { id: 'doc-2', category: 'Company', name: 'Certificate of Incorporation (Parent Company)', isMandatory: true, purpose: 'Branch / Subsidiary Setup', authority: 'Corporate Registry', status: 'Completed' },
-    { id: 'doc-3', category: 'Company', name: 'Articles of Association (M&A / Constitution)', isMandatory: true, purpose: 'Entity Scaffolding', authority: 'ACRA / Regulators', status: 'Pending Upload' },
-    { id: 'doc-4', category: 'Banking', name: '6-Month Parent Company Bank Statements', isMandatory: true, purpose: 'Bank Account Opening & AML Check', authority: 'DBS / Aspire / Wio', status: 'Pending Upload' },
-    { id: 'doc-5', category: 'Employees', name: 'Educational Degrees & Work Certifications', isMandatory: true, purpose: 'Employment Pass (EP) & COMPASS Validation', authority: 'Ministry of Manpower (MOM)', status: 'Pending Upload' },
-    { id: 'doc-6', category: 'Tax', name: 'Tax Identification Number (TIN / PAN / EIN)', isMandatory: true, purpose: 'DTAA Relief & Corporate Tax Registration', authority: 'IRAS / FTA Tax Portal', status: 'Pending Upload' },
-    { id: 'doc-7', category: 'Licensing', name: 'Comprehensive Business Plan & Tech Architecture', isMandatory: false, purpose: 'Grant Applications & Licence Review', authority: 'EnterpriseSG / EDB', status: 'Not Required' },
-  ]);
-
-  const handleToggleDocStatus = (id: string) => {
-    setDocuments((docs) =>
-      docs.map((d) => {
-        if (d.id === id) {
-          const nextStatus = d.status === 'Completed' ? 'Pending Upload' : 'Completed';
-          return { ...d, status: nextStatus };
-        }
-        return d;
-      })
-    );
+  const upload = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    setDoc(null);
+    try {
+      const res = await ApiService.uploadDocument(file, isPersistedId(activePlan.id) ? activePlan.id : undefined);
+      setDoc(res);
+      setSelected({});
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const completedDocsCount = documents.filter((d) => d.status === 'Completed').length;
+  const decide = async (decision: 'applied' | 'rejected') => {
+    if (!doc?.extraction) return;
+    const accepted = Object.fromEntries(
+      Object.entries(doc.extraction.fields).filter(([k]) => selected[k] && APPLY[k]).map(([k, f]) => [k, f.value])
+    );
+    if (decision === 'applied') {
+      const patch = Object.entries(accepted).reduce<Partial<StartupProfile>>((acc, [k, v]) => ({ ...acc, ...(APPLY[k](v) ?? {}) }), {});
+      updatePlan({ profile: { ...activePlan.profile, ...patch } });
+    }
+    try {
+      if (doc.persisted && doc.id) await ApiService.reviewDocument(doc.id, decision, decision === 'applied' ? accepted : {});
+      setDone(decision === 'applied' ? `Applied ${Object.keys(accepted).length} field(s) to the company profile.` : 'Proposals rejected; nothing changed.');
+      setDoc(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const fields = doc?.extraction?.fields ?? {};
 
   return (
     <div>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Document Checklist & Compliance Vault</h1>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-          Required legal, financial, and immigration documents for expanding to <strong>{country.name}</strong>.
-        </p>
+      <h1 style={{ fontSize: 24, fontWeight: 800 }}>Document intelligence</h1>
+      <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
+        Upload a pitch deck, business plan or company profile (PDF, DOCX or TXT). ARGUS proposes plan fields, each with the
+        exact passage it came from. Nothing changes until you review and apply it.
+      </p>
+      <div className="argus-card" style={{ marginBottom: 16 }}>
+        <input type="file" accept=".pdf,.docx,.txt" aria-label="Upload document" disabled={busy}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
+        {busy && <p style={{ fontSize: 13, marginTop: 8 }}>Extracting…</p>}
       </div>
-
-      <div className="argus-card" style={{ marginBottom: '24px' }}>
-        <div className="flex-between">
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--accent-blue)', textTransform: 'uppercase' }}>
-              DOCUMENTATION VERIFICATION STATUS
-            </div>
-            <h2 style={{ fontSize: '18px', fontWeight: 800 }}>
-              {completedDocsCount} of {documents.length} Documents Verified & Ready
-            </h2>
+      <ErrorNote error={error} />
+      {done && <div className="argus-card" role="status" style={{ marginBottom: 16, fontSize: 13 }}>{done}</div>}
+      {doc && (
+        <div className="argus-card">
+          <h3 style={{ fontSize: 15, fontWeight: 700 }}>{doc.filename}</h3>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            {doc.extraction_method ?? '—'}{doc.page_count ? ` · ${doc.page_count} pages` : ''} ·{' '}
+            {doc.extraction?.model ? `AI: ${doc.extraction.model} + patterns` : 'pattern matching only (AI unavailable)'} ·{' '}
+            {doc.persisted ? 'stored in workspace' : 'preview only, not stored'}
+          </p>
+          {doc.extraction?.warning && <p style={{ fontSize: 13, color: 'var(--accent-orange, #b45309)' }}>{doc.extraction.warning}</p>}
+          {doc.error && <p style={{ fontSize: 13 }}>{doc.error}</p>}
+          {Object.keys(fields).length === 0 ? (
+            <p style={{ fontSize: 13, marginTop: 8 }}>No plan fields were found that the document states explicitly.</p>
+          ) : (
+            <table style={{ width: '100%', fontSize: 13, marginTop: 8, borderCollapse: 'collapse' }}>
+              <thead><tr style={{ textAlign: 'left' }}><th>Apply</th><th>Field</th><th>Proposed value</th><th>Evidence (verbatim)</th></tr></thead>
+              <tbody>
+                {Object.entries(fields).map(([k, f]) => (
+                  <tr key={k} style={{ borderTop: '1px solid var(--border-color)' }}>
+                    <td>
+                      {APPLY[k] ? (
+                        <input type="checkbox" aria-label={`Apply ${LABELS[k] ?? k}`} checked={!!selected[k]}
+                          onChange={(e) => setSelected({ ...selected, [k]: e.target.checked })} />
+                      ) : <span title="Reference only" style={{ color: 'var(--text-muted)' }}>—</span>}
+                    </td>
+                    <td>{LABELS[k] ?? k}</td>
+                    <td>{show(f.value)}</td>
+                    <td style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>“{f.quote}” <span style={{ fontStyle: 'normal', fontSize: 11 }}>({f.method})</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {doc.extraction?.unsupported_discarded?.length ? (
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+              Discarded (quote not found in the document): {doc.extraction.unsupported_discarded.map((k) => LABELS[k] ?? k).join(', ')}
+            </p>
+          ) : null}
+          <div className="flex-gap-2" style={{ marginTop: 12 }}>
+            <button className="btn-primary" disabled={!Object.values(selected).some(Boolean)} onClick={() => decide('applied')}>Apply selected</button>
+            <button className="btn-secondary" onClick={() => decide('rejected')}>Reject all</button>
           </div>
-          <span className="score-badge score-high">{Math.round((completedDocsCount / documents.length) * 100)}% Ready</span>
         </div>
-      </div>
-
-      <div className="argus-card">
-        <table className="argus-table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Document Name</th>
-              <th>Requirement</th>
-              <th>Purpose & Authority</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {documents.map((doc) => (
-              <tr key={doc.id}>
-                <td><span className="tag-chip">{doc.category}</span></td>
-                <td><strong>{doc.name}</strong></td>
-                <td>
-                  <span className={`tag-chip ${doc.isMandatory ? 'score-low' : ''}`}>
-                    {doc.isMandatory ? 'MANDATORY' : 'OPTIONAL'}
-                  </span>
-                </td>
-                <td style={{ fontSize: '12px' }}>
-                  <div>{doc.purpose}</div>
-                  <div style={{ color: 'var(--text-muted)' }}>Authority: {doc.authority}</div>
-                </td>
-                <td>
-                  <span className={`score-badge ${doc.status === 'Completed' ? 'score-high' : 'score-medium'}`}>
-                    {doc.status}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    className="btn-secondary btn-sm"
-                    onClick={() => handleToggleDocStatus(doc.id)}
-                  >
-                    <Upload size={12} /> {doc.status === 'Completed' ? 'Re-upload' : 'Upload Doc'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      )}
     </div>
   );
 };

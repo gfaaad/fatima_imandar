@@ -4,7 +4,9 @@ Supports Google Places API (New) and OpenStreetMap Overpass API.
 """
 
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
+
+from app.core.errors import AppError, UpstreamError
 
 from app.schemas.competitor import CompetitorSearchResponse
 from app.services.competitor_service import CompetitorService
@@ -45,27 +47,9 @@ async def search_competitors(
             limit=limit,
         )
     except MissingApiKeyError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        )
-    except PlacesQuotaExceededError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=str(exc),
-        )
-    except OverpassRateLimitError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=str(exc),
-        )
+        raise AppError(str(exc), status.HTTP_400_BAD_REQUEST, "provider_not_configured")
+    except (PlacesQuotaExceededError, OverpassRateLimitError) as exc:
+        raise AppError(str(exc), status.HTTP_429_TOO_MANY_REQUESTS, "provider_rate_limited")
     except (GooglePlacesError, OverpassError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        )
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An unexpected error occurred while searching competitors: {str(exc)}",
-        )
+        # Messages raised by these services are written for end users (no internals).
+        raise UpstreamError(str(exc))

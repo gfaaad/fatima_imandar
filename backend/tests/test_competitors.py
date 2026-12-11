@@ -187,7 +187,7 @@ def test_osm_overpass_rate_limit_429():
         request=httpx.Request("POST", "https://overpass-api.de/api/interpreter"),
     )
 
-    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp):
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=mock_resp),          patch("app.services.osm_service._photon_elements", new_callable=AsyncMock, return_value=None):
         response = client.get("/api/v1/competitors/search?country=SG&provider=osm")
         assert response.status_code == 429
         assert "rate limit 429" in response.json()["detail"].lower()
@@ -305,3 +305,17 @@ def test_osm_overpass_categories_and_amenity_mapping():
         assert names_to_cats["Standard Chartered Corporate HQ"] == "Financial Services"
         assert names_to_cats["Jurong Precision Manufacturing Plant"] == "Manufacturing & Industrial"
 
+
+
+def test_osm_falls_back_to_photon_when_overpass_down():
+    """All Overpass mirrors failing → Photon results, labelled as the fallback source."""
+    bad = httpx.Response(status_code=502, text="busy", request=httpx.Request("POST", "https://overpass-api.de/api/interpreter"))
+    photon = [{"type": "node", "id": 1, "lat": 1.2840, "lon": 103.8510,
+               "tags": {"name": "Acme Software Pte Ltd", "office": "it", "addr:street": "Raffles Place"}}]
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=bad),          patch("app.services.osm_service._photon_elements", new_callable=AsyncMock, return_value=photon):
+        response = client.get("/api/v1/competitors/search?country=SG&city=Singapore&industry=Software&provider=osm&radius=4000")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["provider"].startswith("OpenStreetMap via Photon")
+    assert data["results"][0]["name"] == "Acme Software Pte Ltd"
+    assert "lower bound" in data["notice"]

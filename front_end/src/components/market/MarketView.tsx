@@ -1,94 +1,82 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
-import { COUNTRIES_DATA } from '../../data/countriesData';
-import { Plus } from 'lucide-react';
+import { ApiService, type CountryEconomicProfile, type EconomicIndicatorItem } from '../../services/apiService';
+import { safeHttpUrl } from '../../utils/safe';
+import { ErrorNote } from '../common/PlanRequired';
+
+const GROUPS: [string, string][] = [
+  ['macro', 'Macroeconomy'],
+  ['industry', 'Industry & digital'],
+  ['trade', 'Trade'],
+  ['investment', 'Investment'],
+  ['labour', 'Labour'],
+  ['governance', 'Governance (WGI)'],
+];
+
+const Indicator: React.FC<{ item: EconomicIndicatorItem }> = ({ item }) => {
+  const url = item.source_url ? safeHttpUrl(item.source_url) : null;
+  const history = (item.history ?? []).filter((h) => h.value != null).slice(0, 5).reverse();
+  return (
+    <div className="argus-card">
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>{item.indicator_name}</div>
+      <div style={{ fontSize: 20, fontWeight: 800 }}>{item.formatted_value}</div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+        {item.year ?? 'n/a'} · <span className="tag-chip">{item.data_status ?? 'actual'}</span>
+      </div>
+      {history.length > 1 && (
+        <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
+          Trend: {history.map((h) => `${h.year}: ${Number(h.value).toLocaleString(undefined, { maximumFractionDigits: 1 })}`).join(' → ')}
+        </div>
+      )}
+      <div style={{ fontSize: 11, marginTop: 4 }}>
+        {url ? <a href={url} target="_blank" rel="noopener noreferrer">{item.source}</a> : item.source}
+      </div>
+    </div>
+  );
+};
 
 export const MarketView: React.FC = () => {
   const { selectedCountryCode } = usePlan();
-  const country = COUNTRIES_DATA[selectedCountryCode] || COUNTRIES_DATA['SG'];
+  const [profile, setProfile] = useState<CountryEconomicProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const [competitors, setCompetitors] = useState<string[]>(['Local Competitor Alpha', 'Regional SaaS Inc']);
-  const [newComp, setNewComp] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setProfile(null);
+    setError(null);
+    ApiService.getCountryEconomicIndicators(selectedCountryCode)
+      .then((p) => { if (!cancelled) setProfile(p); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
+    return () => { cancelled = true; };
+  }, [selectedCountryCode]);
 
-  const handleAddCompetitor = () => {
-    if (newComp.trim()) {
-      setCompetitors([...competitors, newComp]);
-      setNewComp('');
-    }
-  };
+  const items = Object.values(profile?.indicators ?? {});
 
   return (
     <div>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Market Intelligence & Competitor Entry</h1>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-          Assess industry demand, digital maturity, and competitor density in <strong>{country.name}</strong>.
+      <h1 style={{ fontSize: 24, fontWeight: 800 }}>Market intelligence</h1>
+      <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
+        Official indicators for <strong>{profile?.country_name ?? selectedCountryCode}</strong> from the World Bank, with
+        reporting period and whether each value is an actual or an estimate. For competitor density, see the Competitors view.
+      </p>
+      <ErrorNote error={error} />
+      {!profile && !error && <p style={{ fontSize: 13 }}>Loading indicators…</p>}
+      {profile && GROUPS.map(([cat, label]) => {
+        const group = items.filter((i) => (i.category ?? 'macro') === cat);
+        if (!group.length) return null;
+        return (
+          <section key={cat} style={{ marginBottom: 20 }}>
+            <h2 style={{ fontSize: 15, fontWeight: 700, marginBottom: 8 }}>{label}</h2>
+            <div className="grid-4">{group.map((i) => <Indicator key={i.indicator_id} item={i} />)}</div>
+          </section>
+        );
+      })}
+      {profile && (
+        <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+          Retrieved {new Date(profile.retrieved_at).toLocaleString()}{profile.cached ? ' (cached)' : ''}.
+          {profile.unavailable_indicators?.length ? ` Not published by the provider: ${profile.unavailable_indicators.join(', ')}.` : ''}
         </p>
-      </div>
-
-      <div className="grid-4" style={{ marginBottom: '24px' }}>
-        <div className="argus-card">
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-            TECHNOLOGY MARKET DEMAND
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent-blue)' }}>HIGH</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Strong B2B Cloud Adoption</div>
-        </div>
-
-        <div className="argus-card">
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-            DIGITAL ADOPTION INDEX
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent-green)' }}>94 / 100</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Top regional connectivity</div>
-        </div>
-
-        <div className="argus-card">
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-            COMPETITION DENSITY
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent-amber)' }}>MEDIUM</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Moderate local alternatives</div>
-        </div>
-
-        <div className="argus-card">
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-            STARTUP ECOSYSTEM
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: 800, color: '#8b5cf6' }}>WORLD CLASS</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>EDB & ESG Backed</div>
-        </div>
-      </div>
-
-      {/* Competitor Analysis Interface */}
-      <div className="argus-card">
-        <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px' }}>Competitor & Differentiation Matrix</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-          Enter key local competitors to simulate market entry difficulty.
-        </p>
-
-        <div className="flex-gap-2" style={{ marginBottom: '16px', maxWidth: '500px' }}>
-          <input
-            type="text"
-            className="form-input"
-            placeholder="Enter competitor name..."
-            value={newComp}
-            onChange={(e) => setNewComp(e.target.value)}
-          />
-          <button className="btn-primary" onClick={handleAddCompetitor}>
-            <Plus size={16} /> Add
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {competitors.map((c, i) => (
-            <div key={i} className="flex-between" style={{ padding: '12px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', fontSize: '13px', border: '1px solid var(--border-subtle)' }}>
-              <strong>{c}</strong>
-              <span className="tag-chip">Local Established</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

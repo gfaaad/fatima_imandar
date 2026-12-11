@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, Sparkles, BookOpen } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
-import { RAGService } from '../../services/ragService';
+import { safeHttpUrl } from '../../utils/safe';
 import { apiService } from '../../services/apiService';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { COUNTRIES_DATA } from '../../data/countriesData';
@@ -12,8 +12,11 @@ interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
-  citations?: { title: string; source: string; url: string }[];
+  citations?: { title: string; source: string; url: string | null }[];
+  notice?: string | null;
 }
+
+const nowLabel = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export const AIAssistantDrawer: React.FC = () => {
   const { isAssistantOpen, setIsAssistantOpen, activePlan, selectedCountryCode } = usePlan();
@@ -25,7 +28,7 @@ export const AIAssistantDrawer: React.FC = () => {
     {
       id: 'm1',
       sender: 'assistant',
-      text: `Hello Gaurav! I am your ARGUS Expansion Strategist. I have reviewed your profile for **${activePlan.profile.name}** (${activePlan.profile.industry}, ${activePlan.profile.homeCurrency} ${activePlan.profile.expansionBudgetHomeCurrency.toLocaleString()} budget). \n\n**${country.name}** is currently ranked your top target destination with an Expansion Readiness Score of **${scoreObj.readinessScore}/100**.\n\nHow can I assist your expansion planning today?`,
+      text: `I can answer regulatory questions from the indexed official sources for ${country.name}, and explain how the readiness score for **${activePlan.profile.name}** was calculated (currently **${scoreObj.readinessScore}/100** for ${country.name}).\n\nAnswers cite the passages they rely on; anything the sources do not cover is reported as not covered.`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -50,71 +53,64 @@ export const AIAssistantDrawer: React.FC = () => {
     setIsThinking(true);
 
     try {
-      // 1. Check if user is asking specifically about plan score breakdown
-      if (
-        queryText.toLowerCase().includes('why') ||
-        queryText.toLowerCase().includes('recommend') ||
-        queryText.toLowerCase().includes('score')
-      ) {
-        const responseText = `Based on your plan for **${activePlan.profile.name}**, ${country.name} scored **${scoreObj.readinessScore}/100** because:\n\n• **Market Fit (+18 pts):** Strong alignment with your ${activePlan.profile.industry} (${activePlan.profile.businessModel}) model.\n• **Tax (+10 pts):** ${country.corporateTaxRate}% corporate tax rate with startup exemptions.\n• **Talent (+14 pts):** High local tech talent availability.\n\nKey Challenge: S-Pass foreign worker quotas in services sector.`;
-
-        const botMsg: ChatMessage = {
-          id: `bot-${Date.now()}`,
-          sender: 'assistant',
-          text: responseText,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          citations: [
-            {
-              title: `${country.name} Expansion Framework`,
-              source: 'ARGUS Rule-Based Decision Engine',
-              url: 'https://www.acra.gov.sg',
-            },
-          ],
-        };
-        setMessages((prev) => [...prev, botMsg]);
+      // Score questions are answered from the scoring engine's own computed factors.
+      if (/\b(why|score|scored|recommend\w*)\b/i.test(queryText)) {
+        const factors = [...scoreObj.factors].sort(
+          (x, y) => Math.abs(y.scoreContribution) - Math.abs(x.scoreContribution),
+        );
+        const lines = factors.map(
+          (f) => `• **${f.category} (${f.scoreContribution >= 0 ? '+' : ''}${f.scoreContribution}):** ${f.explanation}`,
+        );
+        const challenges = scoreObj.keyChallenges.length
+          ? `\n\nMain constraints: ${scoreObj.keyChallenges.join('; ')}.`
+          : '';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `bot-${Date.now()}`,
+            sender: 'assistant',
+            text: `${country.name} scores **${scoreObj.readinessScore}/100** for ${activePlan.profile.name} under your current factor weights. Contributions:\n\n${lines.join('\n')}${challenges}`,
+            timestamp: nowLabel(),
+            notice: 'Computed by the ARGUS rule-based scoring model from your plan inputs and the country reference data.',
+          },
+        ]);
         return;
       }
 
-      // 2. Query real RAG endpoint on FastAPI backend
       const res = await apiService.queryRegulatoryAssistant({
         query: queryText,
         country_code: country.code,
-        top_k: 3,
+        top_k: 4,
       });
 
-      const citations = res.chunks.map((c) => ({
-        title: c.section,
-        source: c.source,
-        url: c.source_url || 'https://www.acra.gov.sg',
-      }));
-
-      const botMsg: ChatMessage = {
-        id: `bot-${Date.now()}`,
-        sender: 'assistant',
-        text: res.answer,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        citations,
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
-    } catch {
-      // Fallback to client-side RAG knowledge base if server is offline
-      const rag = RAGService.query(queryText, country.code);
-      const citations = rag.matchedArticles.map((a) => ({
-        title: a.title,
-        source: a.sourceName,
-        url: a.sourceUrl,
-      }));
-
-      const botMsg: ChatMessage = {
-        id: `bot-${Date.now()}`,
-        sender: 'assistant',
-        text: rag.answer,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        citations,
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `bot-${Date.now()}`,
+          sender: 'assistant',
+          text: res.answer,
+          timestamp: nowLabel(),
+          citations: res.chunks.map((c) => ({
+            title: c.section,
+            source: c.document_title || c.source,
+            url: safeHttpUrl(c.source_url),
+          })),
+          notice: res.notice,
+        },
+      ]);
+    } catch (err) {
+      // No client-side substitute: an unreachable service is reported as such.
+      const detail = err instanceof Error ? err.message : String(err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `bot-${Date.now()}`,
+          sender: 'assistant',
+          text: 'The regulatory service could not be reached, so no answer was generated.',
+          timestamp: nowLabel(),
+          notice: detail,
+        },
+      ]);
     } finally {
       setIsThinking(false);
     }
@@ -206,9 +202,21 @@ export const AIAssistantDrawer: React.FC = () => {
                     {m.citations.map((c, idx) => (
                       <div key={idx} style={{ color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <BookOpen size={10} />
-                        <span>{c.source}: {c.title}</span>
+                        <span>[{idx + 1}]</span>
+                        {c.url ? (
+                          <a href={c.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
+                            {c.source}: {c.title}
+                          </a>
+                        ) : (
+                          <span>{c.source}: {c.title}</span>
+                        )}
                       </div>
                     ))}
+                  </div>
+                )}
+                {m.notice && (
+                  <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    {m.notice}
                   </div>
                 )}
               </div>

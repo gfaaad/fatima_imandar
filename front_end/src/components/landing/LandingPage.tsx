@@ -29,6 +29,15 @@ export const LandingPage: React.FC = () => {
     setSelectedCountryCode,
   } = usePlan();
 
+  // Shown only when the API returned a value; never a hard-coded figure.
+  const gdpPill = (code: string): string => {
+    if (isLoadingEconomic) return 'Loading GDP…';
+    const gdp = economicData[code]?.indicators?.gdp;
+    return gdp && gdp.value !== null && gdp.value !== undefined
+      ? `${gdp.formatted_value} GDP (${gdp.year})`
+      : 'GDP unavailable';
+  };
+
   // Live World Bank Economic Data State
   const [economicData, setEconomicData] = useState<Record<string, CountryEconomicProfile>>({});
   const [isLoadingEconomic, setIsLoadingEconomic] = useState<boolean>(true);
@@ -53,7 +62,7 @@ export const LandingPage: React.FC = () => {
             setEconomicData(econRes.value.countries);
           } else if (econRes.status === 'rejected') {
             console.warn('World Bank indicators load warning:', econRes.reason);
-            setEconomicError('Live World Bank indicators currently unavailable. Showing baseline metrics.');
+            setEconomicError('World Bank indicators are currently unavailable.');
           }
 
           if (fxRes.status === 'fulfilled') {
@@ -197,7 +206,8 @@ export const LandingPage: React.FC = () => {
                 <div className="hero-panel-header">
                   <div className="panel-tag">LIVE MARKET OVERVIEW</div>
                   <div className="panel-status">
-                    <span className="live-dot" /> REAL-TIME CONNECTED
+                    <span className="live-dot" />{' '}
+                    {isLoadingEconomic ? 'LOADING WORLD BANK DATA' : economicError ? 'LIVE DATA UNAVAILABLE' : 'WORLD BANK DATA'}
                   </div>
                 </div>
 
@@ -207,7 +217,7 @@ export const LandingPage: React.FC = () => {
                     <div>
                       <div className="pill-title">Singapore (SGP)</div>
                       <div className="pill-metric">
-                        {economicData['SG']?.indicators?.gdp?.formatted_value || '$603.87B GDP'}
+                        {gdpPill('SG')}
                       </div>
                     </div>
                   </div>
@@ -217,7 +227,7 @@ export const LandingPage: React.FC = () => {
                     <div>
                       <div className="pill-title">UAE (ARE)</div>
                       <div className="pill-metric">
-                        {economicData['AE']?.indicators?.gdp?.formatted_value || '$504.17B GDP'}
+                        {gdpPill('AE')}
                       </div>
                     </div>
                   </div>
@@ -227,7 +237,7 @@ export const LandingPage: React.FC = () => {
                     <div>
                       <div className="pill-title">Germany (DEU)</div>
                       <div className="pill-metric">
-                        {economicData['DE']?.indicators?.gdp?.formatted_value || '$4.46T GDP'}
+                        {gdpPill('DE')}
                       </div>
                     </div>
                   </div>

@@ -1,0 +1,34 @@
+# Local/production-like stack. The database is Supabase (external): put DATABASE_URL and the
+# other secrets in backend/.env (never committed). Apply migrations before starting — see
+# backend/migrations/README.md.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: backend/.env
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+    ports: ["8001:8001"]
+    volumes:
+      - chroma:/app/RAG/chroma_db
+      - storage:/app/backend/storage
+      - hf-cache:/app/.cache
+    restart: unless-stopped
+
+  web:
+    build:
+      context: front_end
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8001}
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    ports: ["8080:8080"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  chroma:
+  storage:
+  hf-cache:

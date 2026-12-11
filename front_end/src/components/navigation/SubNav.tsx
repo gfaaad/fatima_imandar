@@ -1,42 +1,18 @@
 import React from 'react';
 import { usePlan } from '../../context/PlanContext';
-import {
-  LayoutDashboard,
-  Compass,
-  GitCompare,
-  DollarSign,
-  Scale,
-  MapPin,
-  Users,
-  Building2,
-  SlidersHorizontal,
-  TrendingUp,
-  ShieldAlert,
-  Sliders,
-  FileText,
-  Sparkles,
-} from 'lucide-react';
+import { LayoutDashboard, Compass, SlidersHorizontal, Building2 } from 'lucide-react';
 
 export const SubNav: React.FC = () => {
   const { activeView, setActiveView } = usePlan();
 
   if (activeView === 'landing') return null;
 
+  // Workflow steps live in WorkflowStepper; these are the supporting views outside the 11 steps.
   const tabs = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'onboarding', label: 'Configurator', icon: Sparkles },
-    { id: 'comparison', label: 'Comparison', icon: GitCompare },
-    { id: 'competitors', label: 'Competitor Map', icon: MapPin },
-    { id: 'regulations', label: 'Regulations', icon: Scale },
-    { id: 'costs', label: 'Costs', icon: DollarSign },
-    { id: 'labour', label: 'Workforce', icon: Users },
+    { id: 'factors', label: 'Factor weights', icon: SlidersHorizontal },
     { id: 'tax', label: 'Tax & Finance', icon: Building2 },
-    { id: 'factors', label: 'Factors', icon: SlidersHorizontal },
-    { id: 'market', label: 'Market', icon: TrendingUp },
-    { id: 'risk', label: 'Risk', icon: ShieldAlert },
-    { id: 'simulator', label: 'Simulator', icon: Sliders },
     { id: 'roadmap', label: 'Roadmap', icon: Compass },
-    { id: 'reports', label: 'Reports', icon: FileText },
   ];
 
   return (

@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple
 from app.schemas.competitor import CompetitorItem, CompetitorSearchResponse
 from app.services.places_service import PlacesService, MissingApiKeyError, PlacesQuotaExceededError, GooglePlacesError
 from app.services.osm_service import OsmService, OverpassError, OverpassRateLimitError
+from app.services.geo_analytics import compute_competitor_analytics
 
 logger = logging.getLogger("argus.competitor_service")
 
@@ -170,6 +171,7 @@ class CompetitorService:
                 f"indexed by Google Places and do not indicate the exhaustive totality or total market share of companies in this region."
             )
             provider_label = "Google Places"
+            effective_radius = min(int(search_radius), 50000)
         else:
             # OpenStreetMap Overpass API
             items, was_cached = await OsmService.search_competitors(
@@ -181,12 +183,22 @@ class CompetitorService:
                 radius_meters=search_radius,
                 limit=limit,
             )
-            notice_text = (
-                f"Results ({len(items)}) retrieved from OpenStreetMap Overpass API for registered offices in "
-                f"{resolved_city}, {resolved_country}. OpenStreetMap data is licensed under the Open Database License (ODbL). "
-                f"Coverage reflects community-mapped businesses and does not represent total market census."
-            )
-            provider_label = "OpenStreetMap Overpass"
+            provider_label = items[0].provider if items else "OpenStreetMap Overpass"
+            if provider_label.startswith("OpenStreetMap via Photon"):
+                notice_text = (
+                    f"Public Overpass servers were unavailable, so these {len(items)} results come from a Photon text search "
+                    f"of OpenStreetMap offices and coworking spaces in {resolved_city}, {resolved_country}. This covers fewer "
+                    f"businesses than a full Overpass query; density metrics are a lower bound. Data: OpenStreetMap (ODbL)."
+                )
+            else:
+                notice_text = (
+                    f"Results ({len(items)}) retrieved from OpenStreetMap Overpass API for registered offices in "
+                    f"{resolved_city}, {resolved_country}. OpenStreetMap data is licensed under the Open Database License (ODbL). "
+                    f"Coverage reflects community-mapped businesses and does not represent total market census."
+                )
+            effective_radius = OsmService.effective_radius(search_radius)
+            if was_cached and items:
+                notice_text += f" Cached result retrieved {items[0].retrieved_at}."
 
         # Calculate distances from search center and deduplicate
         seen_names = set()
@@ -214,4 +226,8 @@ class CompetitorService:
             retrieved_at=retrieval_iso,
             cached=was_cached,
             notice=notice_text,
+            search_center={"lat": center_lat, "lng": center_lng},
+            requested_radius_m=int(search_radius),
+            effective_radius_m=int(effective_radius),
+            analytics=compute_competitor_analytics(deduped_items, center_lat, center_lng, effective_radius, result_limit=limit),
         )

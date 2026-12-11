@@ -89,7 +89,7 @@ def test_create_workforce_nonexistent_plan(client: TestClient):
         json={"role": "Sales", "count": 2, "experience": "Mid"},
     )
     assert res.status_code == 404
-    assert "does not exist" in res.json()["detail"].lower()
+    assert res.json()["code"] == "not_found"
 
 
 def test_update_and_delete_workforce(client: TestClient):

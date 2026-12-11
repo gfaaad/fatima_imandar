@@ -1,7 +1,7 @@
 """Pydantic schemas for the ARGUS Regulatory RAG Knowledge Assistant."""
 
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RegulatoryQueryRequest(BaseModel):
@@ -15,6 +15,7 @@ class RegulatoryQueryRequest(BaseModel):
     country_code: str = Field(
         "SG",
         description="Target jurisdiction ISO-2 code ('SG', 'AE', 'DE')",
+        pattern=r"^[A-Za-z]{2}$",
         json_schema_extra={"example": "SG"},
     )
     top_k: int = Field(
@@ -25,6 +26,11 @@ class RegulatoryQueryRequest(BaseModel):
         json_schema_extra={"example": 4},
     )
 
+    @field_validator("country_code")
+    @classmethod
+    def _upper(cls, v: str) -> str:
+        return v.upper()
+
 
 class RegulatoryChunk(BaseModel):
     source: str = Field(..., description="Source document file name")
@@ -32,7 +38,12 @@ class RegulatoryChunk(BaseModel):
     chunk_id: int = Field(..., description="Index of the chunk in the vector store")
     text: str = Field(..., description="Retrieved excerpt from official statutory guide")
     source_url: Optional[str] = Field(None, description="Official government citation URL")
-    similarity: float = Field(..., description="Cosine similarity score (0.0 to 1.0)")
+    document_title: Optional[str] = Field(None, description="Title of the source document")
+    authority: Optional[str] = Field(None, description="Issuing authority, when recorded")
+    retrieved_at: Optional[str] = Field(None, description="Date the source text was retrieved")
+    similarity: float = Field(..., description="Relevance score in [0,1]; see score_type")
+    retrieval_method: str = Field("vector", description="'vector' or 'keyword' (fallback)")
+    score_type: str = Field("cosine_similarity", description="'cosine_similarity' or 'keyword_coverage'")
 
 
 class RegulatoryQueryResponse(BaseModel):
@@ -41,8 +52,12 @@ class RegulatoryQueryResponse(BaseModel):
     answer: str = Field(..., description="Grounded response or synthesized regulatory summary")
     mode: str = Field(
         ...,
-        description="Execution mode: 'retrieval_augmented' (LLM generation) or 'retrieval_only' (Context Mode)",
+        description="'retrieval_augmented' (LLM answer from excerpts), 'retrieval_only' (verbatim passages), "
+                    "'no_answer' (nothing above threshold) or 'unsupported'",
     )
+    citations: List[int] = Field(default_factory=list, description="1-based excerpt numbers cited by the answer")
+    model: Optional[str] = Field(None, description="Generative model used, if any")
+    similarity_threshold: Optional[float] = Field(None, description="Minimum relevance applied to vector results")
     chunks: List[RegulatoryChunk] = Field(
         default_factory=list,
         description="Top retrieved official regulatory chunks with source attribution",
@@ -59,3 +74,12 @@ class RegulatoryQueryResponse(BaseModel):
         None,
         description="Coverage notice or limitation advisory for currently unsupported jurisdictions",
     )
+
+
+class RegulatoryCoverageItem(BaseModel):
+    country_code: str
+    country_name: str
+    indexed_chunks: int
+    source_documents: int
+    authorities: List[str]
+    available: bool

@@ -22,3 +22,6 @@ class DatabaseHealthResponse(BaseModel):
     status: str = Field(..., description="Health status ('healthy' or 'unhealthy')")
     database: str = Field(..., description="Database state ('connected', 'disconnected', 'not_configured')")
     detail: Optional[str] = Field(default=None, description="Safe status message")
+    schema_version: Optional[str] = Field(default=None, description="Recorded migration (alembic_version)")
+    required_schema_version: Optional[str] = Field(default=None, description="Migration this API version needs")
+    schema_current: Optional[bool] = Field(default=None, description="True when the schema matches")

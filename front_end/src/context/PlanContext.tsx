@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type {
   CurrencyCode,
   ExpansionPlan,
@@ -7,8 +7,9 @@ import type {
   CompanyRecord,
 } from '../types';
 import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
-import { ApiService, ApiError } from '../services/apiService';
+import { ApiService, ApiError, isPersistedId, newPlanId } from '../services/apiService';
 import { CurrencyService } from '../services/currencyService';
+import { WORKFLOW_STEPS } from '../data/workflowSteps';
 
 interface PlanContextType {
   activePlan: ExpansionPlan;
@@ -41,14 +42,23 @@ interface PlanContextType {
   deletePlanFromApi: (planId: string) => Promise<boolean>;
   selectPlanById: (planId: string) => Promise<void>;
   notifications: NotificationItem[];
+  fetchNotifications: () => Promise<void>;
+  syncStatus: SyncStatus;
   toggleChecklistItem: (id: string) => void;
   resetToDemo: () => void;
 }
 
 const PlanContext = createContext<PlanContextType | undefined>(undefined);
 
+export type SyncStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+const SYNC_DEBOUNCE_MS = 700;
+const today = () => new Date().toISOString().split('T')[0];
+const errorMessage = (err: unknown) =>
+  err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err);
+
 export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePlan, setActivePlan] = useState<ExpansionPlan>(DEFAULT_EXPANSION_PLAN);
+  const [activePlan, setActivePlanState] = useState<ExpansionPlan>(DEFAULT_EXPANSION_PLAN);
   const [activeView, setActiveView] = useState<string>('landing');
   const [currency, setCurrency] = useState<CurrencyCode>('INR');
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>('SG');
@@ -59,182 +69,215 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSourcesOpen, setIsSourcesOpen] = useState(false);
   const [isSavedPlansOpen, setIsSavedPlansOpen] = useState(false);
 
-  // Live Database State
+  // Server state
   const [savedPlans, setSavedPlans] = useState<ExpansionPlan[]>([]);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
 
-  const [notifications] = useState<NotificationItem[]>([
-    { id: 'n1', title: 'Singapore Tax Update 2026', message: 'Startup Tax Exemption scheme updated by IRAS.', date: '2 hours ago', read: false, type: 'update' },
-    { id: 'n2', title: 'Checklist Alert', message: 'You have 12 incomplete expansion tasks for Singapore.', date: '1 day ago', read: false, type: 'warning' },
-    { id: 'n3', title: 'UAE Freezone Regulatory Change', message: 'New DIFC substance rules announced.', date: '3 days ago', read: true, type: 'info' },
-  ]);
+  // Notifications come only from the backend (regulatory monitor, plan events).
+  // No hard-coded placeholders: an empty list is shown as "No notifications".
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  // Refs give event handlers the latest values without putting side effects
+  // inside React state updaters (which may run twice in StrictMode).
+  const planRef = useRef(activePlan);
+  const savedIdsRef = useRef<Set<string>>(new Set());
+  const syncTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    savedIdsRef.current = new Set(savedPlans.map((p) => p.id));
+  }, [savedPlans]);
 
   const clearApiError = () => setApiError(null);
 
-  // Fetch saved plans & companies from FastAPI/Supabase
+  const applyPlan = useCallback((plan: ExpansionPlan) => {
+    planRef.current = plan;
+    setActivePlanState(plan);
+  }, []);
+
+  const setActivePlan = useCallback(
+    (plan: ExpansionPlan) => {
+      applyPlan(plan);
+    },
+    [applyPlan],
+  );
+
+  const runSnapshotSync = useCallback(async () => {
+    const plan = planRef.current;
+    if (!isPersistedId(plan.id) || !savedIdsRef.current.has(plan.id)) return;
+    setSyncStatus('saving');
+    try {
+      const { plan: saved } = await ApiService.savePlanSnapshot(plan);
+      setSavedPlans((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+      // Adopt server-assigned workforce ids only if the user has not edited since.
+      if (planRef.current === plan) applyPlan({ ...plan, workforce: saved.workforce, companyId: saved.companyId });
+      setSyncStatus('saved');
+    } catch (err) {
+      setSyncStatus('error');
+      setApiError(`Changes could not be saved: ${errorMessage(err)}`);
+    }
+  }, [applyPlan]);
+
+  const scheduleSync = useCallback(() => {
+    if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      void runSnapshotSync();
+    }, SYNC_DEBOUNCE_MS);
+  }, [runSnapshotSync]);
+
+  useEffect(
+    () => () => {
+      if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    },
+    [],
+  );
+
+  /** Apply a local change and, for saved plans, queue a debounced server sync. */
+  const commitPlan = useCallback(
+    (next: ExpansionPlan) => {
+      applyPlan(next);
+      if (isPersistedId(next.id) && savedIdsRef.current.has(next.id)) {
+        setSavedPlans((prev) => prev.map((p) => (p.id === next.id ? next : p)));
+        scheduleSync();
+      }
+    },
+    [applyPlan, scheduleSync],
+  );
+
+  const adoptPlan = useCallback(
+    (plan: ExpansionPlan) => {
+      applyPlan(plan);
+      setSelectedCountryCode(plan.targetCountryCode);
+      setCurrency(plan.profile.homeCurrency);
+    },
+    [applyPlan],
+  );
+
   const fetchSavedPlans = useCallback(async () => {
     setIsLoading(true);
     setApiError(null);
     try {
       const [fetchedPlans, fetchedCompanies] = await Promise.all([
         ApiService.getPlans(),
-        ApiService.getCompanies().catch(() => []),
+        ApiService.getCompanies().catch(() => [] as CompanyRecord[]),
       ]);
-
       setSavedPlans(fetchedPlans);
       setCompanies(fetchedCompanies);
-
-      // If database has saved plans, select the latest plan
       if (fetchedPlans.length > 0) {
         try {
-          const detailed = await ApiService.getPlan(fetchedPlans[0].id);
-          setActivePlan(detailed);
-          setSelectedCountryCode(detailed.targetCountryCode);
-          setCurrency(detailed.profile.homeCurrency);
+          adoptPlan(await ApiService.getPlan(fetchedPlans[0].id));
         } catch {
-          setActivePlan(fetchedPlans[0]);
+          adoptPlan(fetchedPlans[0]);
         }
       }
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : (err as Error).message;
-      console.error('Failed to load plans from backend:', msg);
-      setApiError(`Could not load plans from server: ${msg}`);
+      setApiError(`Could not load plans from server: ${errorMessage(err)}`);
     } finally {
       setIsLoading(false);
     }
+  }, [adoptPlan]);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      setNotifications(await ApiService.getNotifications());
+    } catch {
+      // Endpoint unavailable (e.g. migration not applied yet): show none rather than placeholders.
+      setNotifications([]);
+    }
   }, []);
 
-  // Initial data load on mount
   useEffect(() => {
-    fetchSavedPlans();
+    void fetchSavedPlans();
+    void fetchNotifications();
     CurrencyService.syncLiveRates();
-  }, [fetchSavedPlans]);
+  }, [fetchSavedPlans, fetchNotifications]);
 
-  // Load a specific plan by ID including full workforce
   const selectPlanById = async (planId: string) => {
     setIsLoading(true);
     setApiError(null);
     try {
-      const fullPlan = await ApiService.getPlan(planId);
-      setActivePlan(fullPlan);
-      setSelectedCountryCode(fullPlan.targetCountryCode);
-      setCurrency(fullPlan.profile.homeCurrency);
+      const loaded = await ApiService.getPlan(planId);
+      adoptPlan(loaded);
+      // Resume the guided workflow where it was left.
+      const step = loaded.currentStep ? WORKFLOW_STEPS[loaded.currentStep - 1] : undefined;
+      if (step) setActiveView(step.view);
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : (err as Error).message;
-      setApiError(`Failed to load plan details: ${msg}`);
+      setApiError(`Failed to load plan details: ${errorMessage(err)}`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Persist plan to FastAPI + Supabase
+  /**
+   * Create or update the plan on the server (idempotent upsert).
+   * A demo/local plan receives a UUID *before* the request, so retrying after a
+   * network failure updates the same row instead of creating a duplicate.
+   */
   const savePlanToApi = async (planToSave?: ExpansionPlan): Promise<ExpansionPlan | null> => {
-    const target = planToSave || activePlan;
+    let target = planToSave || planRef.current;
+    if (!isPersistedId(target.id)) {
+      target = { ...target, id: newPlanId() };
+      applyPlan(target);
+    }
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
     setIsLoading(true);
     setApiError(null);
+    setSyncStatus('saving');
     try {
-      const created = await ApiService.createPlan(target, target.companyId);
-      setActivePlan(created);
-      setSavedPlans((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
-      setSelectedCountryCode(created.targetCountryCode);
-      setCurrency(created.profile.homeCurrency);
-      return created;
+      const { plan: saved } = await ApiService.savePlanSnapshot(target);
+      adoptPlan(saved);
+      setSavedPlans((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+      setSyncStatus('saved');
+      return saved;
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : (err as Error).message;
-      console.error('Save plan error:', msg);
-      setApiError(`Failed to save plan to database: ${msg}`);
+      setSyncStatus('error');
+      setApiError(`Failed to save plan: ${errorMessage(err)}`);
       return null;
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Delete plan from FastAPI + Supabase
   const deletePlanFromApi = async (planId: string): Promise<boolean> => {
     setIsLoading(true);
     setApiError(null);
     try {
       await ApiService.deletePlan(planId);
-      setSavedPlans((prev) => prev.filter((p) => p.id !== planId));
-
-      // If active plan was deleted, reset or pick next
-      if (activePlan.id === planId) {
-        const remaining = savedPlans.filter((p) => p.id !== planId);
+      const remaining = savedPlans.filter((p) => p.id !== planId);
+      setSavedPlans(remaining);
+      if (planRef.current.id === planId) {
         if (remaining.length > 0) {
-          selectPlanById(remaining[0].id);
+          await selectPlanById(remaining[0].id);
         } else {
-          setActivePlan(DEFAULT_EXPANSION_PLAN);
+          applyPlan(DEFAULT_EXPANSION_PLAN);
         }
       }
       return true;
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : (err as Error).message;
-      setApiError(`Failed to delete plan: ${msg}`);
+      setApiError(`Failed to delete plan: ${errorMessage(err)}`);
       return false;
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Local update with background persistence if saved plan
   const updatePlan = (updates: Partial<ExpansionPlan>) => {
-    setActivePlan((prev) => {
-      const updated = {
-        ...prev,
-        ...updates,
-        updatedAt: new Date().toISOString().split('T')[0],
-      };
-
-      setSavedPlans((plans) => plans.map((p) => (p.id === updated.id ? updated : p)));
-
-      // If the plan has an existing database UUID, sync changes in background
-      const isSaved = savedPlans.some((p) => p.id === prev.id);
-      if (isSaved) {
-        ApiService.updatePlan(prev.id, updates).catch((err) => {
-          console.warn('Background sync failed:', err);
-        });
-      }
-
-      return updated;
-    });
+    commitPlan({ ...planRef.current, ...updates, updatedAt: today() });
   };
 
   const setCostOverride = (itemId: string, amount: number) => {
-    setActivePlan((prev) => {
-      const newOverrides = {
-        ...(prev.costOverrides || {}),
-        [itemId]: amount,
-      };
-      const updated = {
-        ...prev,
-        costOverrides: newOverrides,
-        updatedAt: new Date().toISOString().split('T')[0],
-      };
-
-      const isSaved = savedPlans.some((p) => p.id === prev.id);
-      if (isSaved) {
-        ApiService.updatePlan(prev.id, { costOverrides: newOverrides }).catch(() => {});
-      }
-
-      return updated;
-    });
+    const prev = planRef.current;
+    commitPlan({ ...prev, costOverrides: { ...(prev.costOverrides || {}), [itemId]: amount }, updatedAt: today() });
   };
 
   const resetCostOverrides = () => {
-    setActivePlan((prev) => {
-      const updated = {
-        ...prev,
-        costOverrides: {},
-        updatedAt: new Date().toISOString().split('T')[0],
-      };
-      const isSaved = savedPlans.some((p) => p.id === prev.id);
-      if (isSaved) {
-        ApiService.updatePlan(prev.id, { costOverrides: {} }).catch(() => {});
-      }
-      return updated;
-    });
+    commitPlan({ ...planRef.current, costOverrides: {}, updatedAt: today() });
   };
 
   const updateFactorWeights = (weights: FactorWeights) => {
@@ -242,21 +285,14 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleChecklistItem = (id: string) => {
-    setActivePlan((prev) => {
-      const current = prev.completedChecklistIds || [];
-      const updated = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
-      const nextPlan = { ...prev, completedChecklistIds: updated };
-
-      const isSaved = savedPlans.some((p) => p.id === prev.id);
-      if (isSaved) {
-        ApiService.updatePlan(prev.id, { completedChecklistIds: updated }).catch(() => {});
-      }
-      return nextPlan;
-    });
+    const prev = planRef.current;
+    const current = prev.completedChecklistIds || [];
+    const completed = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    commitPlan({ ...prev, completedChecklistIds: completed, updatedAt: today() });
   };
 
   const resetToDemo = () => {
-    setActivePlan(DEFAULT_EXPANSION_PLAN);
+    applyPlan(DEFAULT_EXPANSION_PLAN);
     setCurrency('INR');
     setSelectedCountryCode('SG');
     setActiveView('overview');
@@ -295,6 +331,8 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deletePlanFromApi,
         selectPlanById,
         notifications,
+        fetchNotifications,
+        syncStatus,
         toggleChecklistItem,
         resetToDemo,
       }}

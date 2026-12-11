@@ -5,7 +5,7 @@ Bridges frontend RoleRequirement format with Supabase workforce_requirements tab
 
 from datetime import datetime
 import uuid
-from typing import Optional, List
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -21,9 +21,9 @@ class WorkforceRequirementBase(BaseModel):
     work_mode: Optional[str] = "On-site"
     expected_monthly_salary: Optional[float] = Field(default=0.0, ge=0.0)
     salary_expectation_monthly_usd: Optional[float] = None
-    currency: Optional[str] = "INR"
+    currency: Optional[str] = Field(default=None, pattern=r"^[A-Za-z]{3}$")
 
-    # Additional frontend metadata
+    # Additional frontend metadata (stored in the `details` JSON column)
     skill_level: Optional[str] = None
     languages: Optional[List[str]] = Field(default_factory=lambda: ["English"])
     language_requirement: Optional[str] = None
@@ -59,11 +59,11 @@ class WorkforceRequirementBase(BaseModel):
             elif "hiring_preference" in data and not data.get("preference"):
                 data["preference"] = data["hiring_preference"]
 
-            # Salary expectation
-            if "salary_expectation_monthly_usd" in data and not data.get("expected_monthly_salary"):
+            # Salary: a value sent as salary_expectation_monthly_usd *is* USD; a value sent as
+            # expected_monthly_salary is in `currency`. Never relabel one as the other.
+            if data.get("salary_expectation_monthly_usd") is not None and data.get("expected_monthly_salary") is None:
                 data["expected_monthly_salary"] = data["salary_expectation_monthly_usd"]
-            elif "expected_monthly_salary" in data and not data.get("salary_expectation_monthly_usd"):
-                data["salary_expectation_monthly_usd"] = data["expected_monthly_salary"]
+                data["currency"] = "USD"
 
         return data
 
@@ -84,7 +84,11 @@ class WorkforceRequirementUpdate(BaseModel):
     work_mode: Optional[str] = None
     expected_monthly_salary: Optional[float] = Field(default=None, ge=0.0)
     salary_expectation_monthly_usd: Optional[float] = None
-    currency: Optional[str] = None
+    currency: Optional[str] = Field(default=None, pattern=r"^[A-Za-z]{3}$")
+    skill_level: Optional[str] = None
+    languages: Optional[List[str]] = None
+    language_requirement: Optional[str] = None
+    qualification: Optional[str] = None
 
     model_config = ConfigDict(extra="ignore")
 
@@ -100,8 +104,9 @@ class WorkforceRequirementUpdate(BaseModel):
                 data["experience_level"] = data["experience"]
             if "preference" in data and not data.get("hiring_preference"):
                 data["hiring_preference"] = data["preference"]
-            if "salary_expectation_monthly_usd" in data and not data.get("expected_monthly_salary"):
+            if data.get("salary_expectation_monthly_usd") is not None and data.get("expected_monthly_salary") is None:
                 data["expected_monthly_salary"] = data["salary_expectation_monthly_usd"]
+                data["currency"] = "USD"
         return data
 
 
@@ -118,8 +123,10 @@ class WorkforceRequirementResponse(BaseModel):
     preference: Optional[str] = "Local employee"
     work_mode: Optional[str] = "On-site"
     expected_monthly_salary: float = 0.0
-    salary_expectation_monthly_usd: float = 0.0
+    # Only populated when the stored currency is USD; otherwise convert using `currency`.
+    salary_expectation_monthly_usd: Optional[float] = None
     currency: str = "INR"
+    details: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -147,8 +154,9 @@ class WorkforceRequirementResponse(BaseModel):
                 "preference": pref,
                 "work_mode": getattr(data, "work_mode", "On-site") or "On-site",
                 "expected_monthly_salary": salary,
-                "salary_expectation_monthly_usd": salary,
-                "currency": getattr(data, "currency", "INR") or "INR",
+                "salary_expectation_monthly_usd": salary if (getattr(data, "currency", "") or "").strip().upper() == "USD" else None,
+                "currency": (getattr(data, "currency", "INR") or "INR").strip(),
+                "details": getattr(data, "details", None) or {},
                 "created_at": getattr(data, "created_at"),
             }
         return data

@@ -3,7 +3,7 @@ Pydantic schemas exports.
 """
 
 from .health import HealthResponse, DatabaseHealthResponse
-from .company import CompanyBase, CompanyCreate, CompanyUpdate, CompanyResponse
+from .company import CompanyCreate, CompanyUpdate, CompanyResponse
 from .expansion_plan import (
     ExpansionPlanBase,
     ExpansionPlanCreate,
@@ -21,7 +21,7 @@ from .workforce import (
 __all__ = [
     "HealthResponse",
     "DatabaseHealthResponse",
-    "CompanyBase",
+    
     "CompanyCreate",
     "CompanyUpdate",
     "CompanyResponse",

@@ -1,7 +1,11 @@
 import React from 'react';
 import { PlanProvider, usePlan } from './context/PlanContext';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { LoginView } from './components/auth/LoginView';
+import { SystemBanner } from './components/common/SystemBanner';
 import { GlobalNavbar } from './components/navigation/GlobalNavbar';
 import { SubNav } from './components/navigation/SubNav';
+import { WorkflowStepper } from './components/navigation/WorkflowStepper';
 import { GlobalFooter } from './components/navigation/GlobalFooter';
 import { LandingPage } from './components/landing/LandingPage';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
@@ -29,11 +33,15 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <SystemBanner />
       {/* Universal Top Horizontal Navigation */}
       <GlobalNavbar />
 
       {/* Secondary Horizontal Sub-Nav for Inner Expansion Modules */}
-      <SubNav />
+      <div className="subnav-sticky">
+        <WorkflowStepper />
+        <SubNav />
+      </div>
 
       {/* Main View Canvas */}
       <main className={`app-main-canvas ${activeView === 'landing' ? 'landing-canvas' : 'tool-canvas'}`}>
@@ -67,11 +75,27 @@ const AppContent: React.FC = () => {
   );
 };
 
-export function App() {
+const AuthGate: React.FC = () => {
+  const { enabled, ready, session } = useAuth();
+  if (!ready) {
+    return <div className="auth-shell" aria-busy="true">Loading…</div>;
+  }
+  if (enabled && !session) {
+    return <LoginView />;
+  }
+  // Re-mount the plan state per user so one account's data never leaks into the next.
   return (
-    <PlanProvider>
+    <PlanProvider key={session?.user.id ?? 'dev'}>
       <AppContent />
     </PlanProvider>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   );
 }
 

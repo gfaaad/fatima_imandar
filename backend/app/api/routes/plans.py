@@ -4,9 +4,12 @@ API routes for ExpansionPlan CRUD operations and nested workforce requirements.
 
 from typing import List, Optional
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Query, status, Response
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
+from app.core.auth import Principal, get_principal
 from app.db.session import get_db
+from app.services.access import plan_for
+from app.services.audit_service import record_audit
 from app.schemas.expansion_plan import (
     ExpansionPlanCreate,
     ExpansionPlanUpdate,
@@ -18,6 +21,7 @@ from app.schemas.workforce import (
     WorkforceRequirementResponse,
 )
 from app.services.plan_service import PlanService
+from app.schemas.plan_snapshot import PlanSnapshot, PlanSnapshotResponse
 from app.services.workforce_service import WorkforceService
 
 router = APIRouter(prefix="/plans", tags=["Expansion Plans"])
@@ -33,8 +37,9 @@ router = APIRouter(prefix="/plans", tags=["Expansion Plans"])
 def create_plan(
     data: ExpansionPlanCreate,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> ExpansionPlanResponse:
-    plan = PlanService.create(db=db, data=data)
+    plan = PlanService.create(db=db, data=data, principal=principal)
     return ExpansionPlanResponse.model_validate(plan)
 
 
@@ -49,8 +54,9 @@ def list_plans(
     skip: int = Query(0, ge=0, description="Offset for pagination"),
     limit: int = Query(100, ge=1, le=500, description="Max records to return"),
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> List[ExpansionPlanResponse]:
-    plans = PlanService.list_all(db=db, company_id=company_id, skip=skip, limit=limit)
+    plans = PlanService.list_all(db=db, company_id=company_id, skip=skip, limit=limit, principal=principal)
     return [ExpansionPlanResponse.model_validate(p) for p in plans]
 
 
@@ -63,13 +69,10 @@ def list_plans(
 def get_plan(
     plan_id: uuid.UUID,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> ExpansionPlanDetailResponse:
+    plan_for(db, principal, plan_id, "viewer")
     plan = PlanService.get_by_id(db=db, plan_id=plan_id, load_relations=True)
-    if not plan:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Expansion plan with ID '{plan_id}' was not found.",
-        )
     return ExpansionPlanDetailResponse.model_validate(plan)
 
 
@@ -83,15 +86,36 @@ def update_plan(
     plan_id: uuid.UUID,
     data: ExpansionPlanUpdate,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> ExpansionPlanResponse:
-    plan = PlanService.get_by_id(db=db, plan_id=plan_id)
-    if not plan:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Expansion plan with ID '{plan_id}' was not found.",
-        )
-    updated = PlanService.update(db=db, plan=plan, data=data)
+    plan = plan_for(db, principal, plan_id, "analyst")
+    updated = PlanService.update(db=db, plan=plan, data=data, principal=principal)
     return ExpansionPlanResponse.model_validate(updated)
+
+
+@router.put(
+    "/{plan_id}/snapshot",
+    response_model=PlanSnapshotResponse,
+    summary="Create or replace a full plan (idempotent)",
+    description=(
+        "Writes company, plan and the complete workforce set in one transaction. "
+        "The client supplies the plan UUID, so retries never create duplicates."
+    ),
+)
+def put_plan_snapshot(
+    plan_id: uuid.UUID,
+    data: PlanSnapshot,
+    response: Response,
+    request: Request,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+) -> PlanSnapshotResponse:
+    plan, created = PlanService.upsert_snapshot(
+        db=db, plan_id=plan_id, snap=data, principal=principal,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return PlanSnapshotResponse(created=created, plan=ExpansionPlanDetailResponse.model_validate(plan))
 
 
 @router.delete(
@@ -102,14 +126,13 @@ def update_plan(
 )
 def delete_plan(
     plan_id: uuid.UUID,
+    request: Request,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> Response:
-    plan = PlanService.get_by_id(db=db, plan_id=plan_id)
-    if not plan:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Expansion plan with ID '{plan_id}' was not found.",
-        )
+    plan = plan_for(db, principal, plan_id, "admin")
+    record_audit(db, principal, "plan.deleted", "expansion_plan", plan.id, plan.workspace_id,
+                 {"title": {"from": plan.title, "to": None}}, getattr(request.state, "request_id", None))
     PlanService.delete(db=db, plan=plan)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -127,7 +150,9 @@ def delete_plan(
 def list_plan_workforce(
     plan_id: uuid.UUID,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> List[WorkforceRequirementResponse]:
+    plan_for(db, principal, plan_id, "viewer")
     workforce_items = WorkforceService.list_by_plan(db=db, plan_id=plan_id)
     return [WorkforceRequirementResponse.model_validate(w) for w in workforce_items]
 
@@ -143,6 +168,8 @@ def add_plan_workforce(
     plan_id: uuid.UUID,
     data: WorkforceRequirementCreate,
     db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
 ) -> WorkforceRequirementResponse:
+    plan_for(db, principal, plan_id, "analyst")
     item = WorkforceService.create_for_plan(db=db, plan_id=plan_id, data=data)
     return WorkforceRequirementResponse.model_validate(item)

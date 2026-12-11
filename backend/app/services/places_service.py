@@ -124,11 +124,13 @@ class PlacesService:
                     pass
                 raise PlacesQuotaExceededError(f"Google Places authorization failed: {err_detail}")
             if response.status_code != 200:
-                raise GooglePlacesError(
-                    f"Google Places API returned status {response.status_code}: {response.text[:200]}"
-                )
+                logger.warning("Google Places returned HTTP %s: %s", response.status_code, response.text[:200])
+                raise GooglePlacesError(f"Google Places API returned an error (HTTP {response.status_code}).")
 
-            data = response.json()
+            try:
+                data = response.json()
+            except ValueError:
+                raise GooglePlacesError("Google Places API returned an unreadable response.")
             places_raw = data.get("places", [])
 
             items: List[CompetitorItem] = []
@@ -169,4 +171,5 @@ class PlacesService:
         except httpx.TimeoutException:
             raise GooglePlacesError("Google Places API request timed out. Please try again.")
         except httpx.RequestError as exc:
-            raise GooglePlacesError(f"Network error communicating with Google Places: {str(exc)}")
+            logger.warning("Google Places network error: %s", exc)
+            raise GooglePlacesError("Could not reach Google Places. Please try again.")

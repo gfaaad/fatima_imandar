@@ -4,6 +4,7 @@ import { usePlan } from '../../context/PlanContext';
 import { apiService, type CompetitorItem, type CompetitorSearchResponse } from '../../services/apiService';
 import { COUNTRIES_DATA } from '../../data/countriesData';
 import { COMPETITOR_DATA } from '../../data/competitorData';
+import { escapeHtml, safeHttpUrl } from '../../utils/safe';
 import {
   Search,
   RefreshCw,
@@ -41,6 +42,8 @@ export const CompetitorLandscapeView: React.FC = () => {
   } | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  // Centre of the last live search (the geocoded city), used for the hub marker and map view.
+  const [searchCenter, setSearchCenter] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedCompetitor, setSelectedCompetitor] = useState<CompetitorItem | null>(null);
@@ -71,6 +74,8 @@ export const CompetitorLandscapeView: React.FC = () => {
       setIsLoading(true);
       setErrorMessage(null);
       setSelectedCompetitor(null);
+      setCompetitors([]);
+      setSearchMeta(null);
 
       try {
         const response: CompetitorSearchResponse = await apiService.searchCompetitors({
@@ -83,6 +88,9 @@ export const CompetitorLandscapeView: React.FC = () => {
         });
 
         setCompetitors(response.results);
+        if (response.search_center) {
+          setSearchCenter({ ...response.search_center, label: response.search_area });
+        }
         setSearchMeta({
           totalFound: response.total_found,
           searchArea: response.search_area,
@@ -205,8 +213,11 @@ export const CompetitorLandscapeView: React.FC = () => {
     const boundsLatLngs: L.LatLngExpression[] = [];
 
     // 1. Draw User Hub Marker
-    const userHubLat = fallbackLandscape.intendedHub.lat;
-    const userHubLng = fallbackLandscape.intendedHub.lng;
+    // Live mode: the hub is the searched city's centre. Demo mode: the static demo hub.
+    const liveHub = !isDemoMode && searchCenter ? searchCenter : null;
+    const userHubLat = liveHub ? liveHub.lat : fallbackLandscape.intendedHub.lat;
+    const userHubLng = liveHub ? liveHub.lng : fallbackLandscape.intendedHub.lng;
+    const hubLabel = liveHub ? `Search centre: ${liveHub.label}` : fallbackLandscape.intendedHub.area;
     boundsLatLngs.push([userHubLat, userHubLng]);
 
     const userIcon = L.divIcon({
@@ -229,9 +240,9 @@ export const CompetitorLandscapeView: React.FC = () => {
     userMarker.bindPopup(`
       <div style="font-size: 12px; font-family: sans-serif; padding: 4px; min-width: 180px;">
         <div style="color: #003E8F; font-weight: 800; font-size: 10px; text-transform: uppercase;">YOUR INTENDED EXPANSION HUB</div>
-        <div style="font-weight: 800; font-size: 14px; color: #1e293b; margin-top: 3px;">${activePlan.profile.name}</div>
-        <div style="color: #64748b; font-size: 11px; margin-top: 2px;">${fallbackLandscape.intendedHub.area}</div>
-        <div style="font-size: 10px; color: #003E8F; margin-top: 4px; font-weight: 600;">Industry: ${activePlan.profile.industry}</div>
+        <div style="font-weight: 800; font-size: 14px; color: #1e293b; margin-top: 3px;">${escapeHtml(activePlan.profile.name)}</div>
+        <div style="color: #64748b; font-size: 11px; margin-top: 2px;">${escapeHtml(hubLabel)}</div>
+        <div style="font-size: 10px; color: #003E8F; margin-top: 4px; font-weight: 600;">Industry: ${escapeHtml(activePlan.profile.industry)}</div>
       </div>
     `);
 
@@ -254,27 +265,29 @@ export const CompetitorLandscapeView: React.FC = () => {
 
       const compMarker = L.marker([comp.latitude, comp.longitude], { icon: compIcon });
 
-      const websiteHtml = comp.website_url
-        ? `<div style="margin-top: 6px;"><a href="${comp.website_url}" target="_blank" rel="noopener noreferrer" style="color: #003E8F; font-size: 11px; font-weight: 700; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">Visit Website &rarr;</a></div>`
+      const websiteUrl = safeHttpUrl(comp.website_url);
+      const mapUrl = safeHttpUrl(comp.map_url);
+      const websiteHtml = websiteUrl
+        ? `<div style="margin-top: 6px;"><a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" style="color: #003E8F; font-size: 11px; font-weight: 700; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">Visit Website &rarr;</a></div>`
         : '';
 
-      const mapLinkHtml = comp.map_url
-        ? `<div style="margin-top: 3px;"><a href="${comp.map_url}" target="_blank" rel="noopener noreferrer" style="color: #8F5E01; font-size: 10px; text-decoration: underline;">View on OpenStreetMap &rarr;</a></div>`
+      const mapLinkHtml = mapUrl
+        ? `<div style="margin-top: 3px;"><a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" style="color: #8F5E01; font-size: 10px; text-decoration: underline;">View on OpenStreetMap &rarr;</a></div>`
         : '';
 
       compMarker.bindPopup(`
         <div style="font-size: 12px; font-family: sans-serif; padding: 4px; min-width: 210px; max-width: 270px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
             <span style="color: #8F5E01; font-weight: 800; font-size: 9.5px; text-transform: uppercase;">${isDemoMode ? 'DEMO COMPETITOR' : 'MAPPED REAL BUSINESS'}</span>
-            <span style="font-size: 9.5px; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">${comp.category}</span>
+            <span style="font-size: 9.5px; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">${escapeHtml(comp.category)}</span>
           </div>
-          <div style="font-weight: 800; font-size: 13.5px; color: #0f172a; line-height: 1.3;">${comp.name}</div>
-          <div style="color: #475569; font-size: 11px; margin-top: 3px;">${comp.address}</div>
-          ${comp.distance_km !== null && comp.distance_km !== undefined ? `<div style="color: #003E8F; font-size: 10.5px; font-weight: 700; margin-top: 4px;">Distance: ${comp.distance_km} km from hub</div>` : ''}
+          <div style="font-weight: 800; font-size: 13.5px; color: #0f172a; line-height: 1.3;">${escapeHtml(comp.name)}</div>
+          <div style="color: #475569; font-size: 11px; margin-top: 3px;">${escapeHtml(comp.address)}</div>
+          ${comp.distance_km !== null && comp.distance_km !== undefined ? `<div style="color: #003E8F; font-size: 10.5px; font-weight: 700; margin-top: 4px;">Distance: ${escapeHtml(comp.distance_km)} km from hub</div>` : ''}
           ${websiteHtml}
           ${mapLinkHtml}
           <div style="color: #94a3b8; font-size: 9px; margin-top: 6px; border-top: 1px solid #e2e8f0; padding-top: 4px;">
-            Source: ${comp.provider}
+            Source: ${escapeHtml(comp.provider)}
           </div>
         </div>
       `);
@@ -295,12 +308,12 @@ export const CompetitorLandscapeView: React.FC = () => {
         const bounds = L.latLngBounds(boundsLatLngs);
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
       } catch {
-        map.setView([fallbackLandscape.centerLat, fallbackLandscape.centerLng], fallbackLandscape.defaultZoom);
+        map.setView([userHubLat, userHubLng], fallbackLandscape.defaultZoom);
       }
     } else {
-      map.setView([fallbackLandscape.centerLat, fallbackLandscape.centerLng], fallbackLandscape.defaultZoom);
+      map.setView([userHubLat, userHubLng], liveHub ? 13 : fallbackLandscape.defaultZoom);
     }
-  }, [filteredCompetitors, fallbackLandscape, activePlan.profile.name, activePlan.profile.industry, isDemoMode]);
+  }, [filteredCompetitors, fallbackLandscape, activePlan.profile.name, activePlan.profile.industry, isDemoMode, searchCenter]);
 
   // Center on a specific competitor when clicked from the right panel and open popup
   const handleSelectFromList = (comp: CompetitorItem) => {
@@ -632,9 +645,9 @@ export const CompetitorLandscapeView: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                {selectedCompetitor.website_url && (
+                {safeHttpUrl(selectedCompetitor.website_url) && (
                   <a
-                    href={selectedCompetitor.website_url}
+                    href={safeHttpUrl(selectedCompetitor.website_url) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-primary btn-sm"
@@ -643,9 +656,9 @@ export const CompetitorLandscapeView: React.FC = () => {
                     <Globe size={12} /> Website
                   </a>
                 )}
-                {selectedCompetitor.map_url && (
+                {safeHttpUrl(selectedCompetitor.map_url) && (
                   <a
-                    href={selectedCompetitor.map_url}
+                    href={safeHttpUrl(selectedCompetitor.map_url) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-secondary btn-sm"

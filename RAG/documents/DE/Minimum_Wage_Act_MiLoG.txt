@@ -1,0 +1,287 @@
+TITLE: Minimum Wage Act (MiLoG)
+SOURCE_URL: https://www.gesetze-im-internet.de/englisch_milog/englisch_milog.html
+AUTHORITY: Federal Ministry of Justice (official English translation)
+RETRIEVED_AT: 2026-12-11
+---
+Übersetzung durch Ute Reusch in Zusammenarbeit mit dem Bundesministerium für Arbeit und Soziales
+Translation provided by Ute Reusch in cooperation with the Federal Ministry of Labour and Social Affairs
+Stand: Die Übersetzung berücksichtigt die Änderungen des Gesetzes durch Artikel 8 Abs. 3 des Gesetzes vom 12. Mai 2026 I Nr. 137
+Version information: The translation includes the amendments to the Act by Article 8 (3) of the Act of 12 May 2026 (Federal Law Gazette 2026 I No. 137)
+Zur Nutzung dieser Übersetzung lesen Sie bitte den Hinweis unter
+"Translations"
+.
+For conditions governing use of this translation, please see the information provided under
+"Translations"
+.
+Act Regulating a General Minimum Wage
+(Mindestlohngesetz – MiLoG)
+Full citation: Minimum Wage Act of 11 August 2014 (Federal Law Gazette I, p. 1348), as last amended by Article 8(3) of the Act of 12 May 2026 (Federal Law Gazette 2026 I No. 137)
+table of contents
+Division 1
+Setting of general minimum wage
+table of contents
+Subdivision 1
+Content of minimum wage
+table of contents
+Section 1
+Minimum wage
+(1) Each worker is entitled to payment by their employer of remuneration of no less than the amount of the minimum wage.
+(2) As of 1 October 2022 the amount of the minimum wage is 12 euros gross per hour. The amount of the minimum wage may be adjusted on the proposal of a standing commission of the parties to collective bargaining (Minimum Wage Commission) by way of a statutory instrument issued by the Federal Government.
+(3) The rules set out in the Posted Workers Act (
+Arbeitnehmer-Entsendegesetz
+), the Act on Temporary Employment Businesses (
+Arbeitnehmerüberlassungsgesetz
+) and the statutory instruments issued on their basis take precedence over the rules set forth in this Act to the extent that the amount of the sector-specific minimum wages set on their basis is not lower than the amount of the minimum wage.
+table of contents
+Section 2
+Due date of payment of minimum wage
+(1) Employers are obligated to pay workers the minimum wage
+1. on the agreed due date,
+2. at the latest on the last bank working day (Frankfurt am Main) of that month which follows the month in which the work was performed.
+Where no agreement has been reached in respect of the due date of payment of the minimum wage, section 614 of the Civil Code (
+Bürgerliches Gesetzbuch
+) remains unaffected.
+(2) In derogation from subsection (1) sentence 1, any hours worked over and above the contractually agreed working hours which have been entered in a working time account agreed in writing are compensated at the latest within 12 calendar months following their monthly recording by granting paid time off or by payment of the minimum wage, unless the entitlement to the minimum wage for the hours worked in accordance with section 1 (1) has already been satisfied by payment of the set remuneration. In the event of the employment relationship being terminated, the employer must compensate for uncompensated hours worked at the latest in that calendar month which follows the end of the employment relationship. The hours worked which are entered in the working time account may not exceed 50 per cent of the contractually agreed working hours in each month.
+(3) Subsections (1) and (2) do not apply to agreements on credit systems within the meaning of Book Four of the Social Code (
+Sozialgesetzbuch
+IV
+). Sentence 1 applies accordingly to any foreign rule which is comparable in respect of the protection of workers.
+table of contents
+Section 3
+Mandatory nature of minimum wage
+Agreements which fall short of the entitlement to payment of a minimum wage or which restrict or rule out its assertion are ineffective to that extent. Workers may waive the entitlement arising in accordance with section 1 (1) only on the basis of a court settlement; waiver of the entitlement is otherwise ruled out. Forfeiture of the entitlement is ruled out.
+table of contents
+Subdivision 2
+Minimum Wage Commission
+table of contents
+Section 4
+Task and composition
+(1) The Federal Government is to establish a standing Minimum Wage Commission which passes resolutions in respect of adjusting the amount of the minimum wage.
+(2) The Minimum Wage Commission is newly appointed every five years. It comprises a chairperson plus six permanent members with voting rights and two members chosen from the scientific community without voting rights (advisory members).
+table of contents
+Section 5
+Members with voting rights
+(1) On the proposal of the central employer and employee organisations the Federal Government appoints three members with voting rights each from among the associations of employers and trade unions. The central employer and employee organisations are generally to propose at least one woman and one man each as members with voting rights. If the central employer or employee organisations put forward more than three names, the members are chosen from among those proposals in relation to the significance of the respective central organisations when it comes to representing employer or worker interests in working life within the federal territory. Where one party does not make use of its right of proposal, the members of that party are appointed by the Federal Government from among the associations of employers or trade unions.
+(2) If a member retires from the Minimum Wage Commission, a new member is appointed in accordance with subsection (1) sentence 1 and sentence 4.
+table of contents
+Section 6
+Chair
+(1) The Federal Government appoints a chairperson on the joint proposal of the central employer and employee organisations.
+(2) If the central organisations do not make a joint proposal, the Federal Government appoints one chairperson each on the proposal of the central employer and employee organisations. The chair rotates between the chairpersons following each resolution which is adopted in accordance with section 9. The first chairperson is be drawn by lots. Section 5 (1) sentence 3 and sentence 4 apply accordingly.
+(3) If the chairperson retires from the Minimum Wage Commission, a new chairperson is appointed in accordance with subsections (1) and (2).
+table of contents
+Section 7
+Advisory members
+(1) On the proposal of the central employer and employee organisations the Federal Government also appoints one advisory member each from the scientific community. The Federal Government is generally to work towards ensuring that the central employer and employee organisations propose one woman and one man as advisory member. The advisory member is generally not to be employed by
+1. a central employer or employee organisation,
+2. an association of employers or a trade union, or
+3. a facility which is funded by one of the associations referred to in no. 1 or no. 2.
+Section 5 (1) sentence 3 and sentence 4 and subsection (2) applies accordingly.
+(2) The advisory members in particular support the Minimum Wage Commission when it comes to conducting the examination in accordance with section 9 (2) by bringing their scientific expertise to bear. They are entitled to participate in the deliberations of the Minimum Wage Commission.
+table of contents
+Section 8
+Legal status of members
+(1) The members of the Minimum Wage Commission are not bound by any instructions in regard to their activity.
+(2) The members of the Minimum Wage Commission perform their activities on an honorary basis.
+(3) The members of the Minimum Wage Commission receive appropriate compensation for the loss of earnings and expenditure arising in the performance of their activities plus reimbursement of their travel expenses in accordance with the provisions applicable to honorary judges at the labour courts. The compensation and the reimbursable travel expenses are determined on a case-by-case basis by the chair of the Minimum Wage Commission.
+table of contents
+Section 9
+Resolution of Minimum Wage Commission
+(1) The Minimum Wage Commission is to pass its resolution, which will be effective from 1 January 2024, regarding the adjustment of the amount of the minimum wage by 30 June 2023. Thereafter, the Minimum Wage Commission is to pass a resolution in respect of the adjustment of the amount of the minimum wage every two years.
+(2) The Minimum Wage Commission examines, in the context of an overall assessment, which amount of the minimum wage can suitably contribute to providing workers with an appropriate minimum level of protection, to enabling fair and effective conditions of competition, and to not jeopardising employment. When setting the minimum wage the Minimum Wage Commission is subsequently guided by collective wage developments.
+(3) The Minimum Wage Commission is to provide written grounds for its decision.
+(4) The Minimum Wage Commission continuously evaluates the impact of the minimum wage on the protection of workers, conditions of competition, employment in regard to certain branches of industry and regions, as well as productivity, and it presents its findings to the Federal Government every two years in a report together with its resolution.
+table of contents
+Section 10
+Procedure of Minimum Wage Commission
+(1) The Minimum Wage Commission has a quorum when at least half of the members with voting rights are present.
+(2) The Minimum Wage Commission passes its resolutions by a simple majority of the votes of the members who are present. When a vote is taken on a resolution the chairperson first abstains from voting. If the resolution does not have the majority of votes cast, the chairperson makes a compromise proposal. If, following the deliberations on the compromise proposal, it does not have the majority of votes cast, the chairperson casts his or her vote.
+(3) The Minimum Wage Commission may hear the central employer and employee organisations, associations of employers and trade unions, religious communities under public law, charitable associations, associations representing economic and social interests and others affected by the adjustment of the minimum wage before passing a resolution. It may obtain information and expert assessments from external bodies.
+(4) The meetings of the Minimum Wage Commission are not public; the substance of its deliberations is confidential. On the proposal of the chairperson, meetings of the Minimum Wage Commission may be attended and decisions may be taken by means of a video conference in exceptional and justifiable cases if
+1. none of the members immediately objects to this procedure, and
+2. it is ensured that third parties cannot gain access to information about the substance of the meeting.
+The Minimum Wage Commission sets down other procedural rules in its Rules of Procedure.
+table of contents
+Section 11
+Statutory instrument
+(1) The Federal Government may make the adjustment to the minimum wage proposed by the Minimum Wage Commission legally binding on all employers and workers by way of a statutory instrument not requiring the approval of the Bundesrat. The statutory instrument enters into force on the day specified by the Minimum Wage Commission in its resolution, at the earliest, however, on the day following its promulgation. The statutory instrument has legal force until such time as it is replaced by a new statutory instrument.
+(2) Before issuing a statutory instrument, the central employer and employee organisations, the associations of employers and trade unions, religious communities under public law, charitable associations and associations representing economic and social interests are first the opportunity to submit a written statement. The time limit for submission of written statements is three weeks; this period begins to run on the day of publication of the draft of the statutory instrument.
+table of contents
+Section 12
+Coordination and Information Office for Minimum Wage; funding agency
+(1) The Minimum Wage Commission is supported in the carrying out of its tasks by a Coordination Office. The Coordination Office is under the supervisory control of the chair of the Minimum Wage Commission.
+(2) The Coordination Office is to be established as an independent organisational unit of the Federal Institute for Occupational Safety and Health.
+(3) In its capacity as an information office, the Coordination Office informs and advises workers and businesses in regard to the minimum wage.
+(4) The Federal Government carries the costs arising from the activities of the Minimum Wage Commission and of the Coordination Office.
+table of contents
+Division 2
+Enforcement under civil law
+table of contents
+Section 13
+Chain liability
+Section 14 of the Posted Workers Act applies accordingly.
+table of contents
+Division 3
+Control and enforcement by governmental agencies
+table of contents
+Section 14
+Competence
+The customs authorities are responsible for examining whether an employer is complying with the obligations under section 20.
+table of contents
+Section 15
+Powers of customs authorities and other authorities; employer’s duty to cooperate
+Sections 2 to 7, 13,14, 15 to 20, 22 and 23 of the Act to Combat Undeclared Work and Unlawful Employment (
+Schwarzarbeitsbekämpfungsgesetz
+) apply accordingly, with the proviso that
+1. the authorities referred to therein are also permitted to inspect employment contracts, records made in accordance with section 2 of the Act on Proof of the Existence of an Employment Relationship (
+Nachweisgesetz
+) and other business documents which indirectly or directly provide information about compliance with the minimum wage in accordance with section 20, and
+2. those required to cooperate in accordance with section 5 (1) of the Act to Combat Undeclared Work and Unlawful Employment are required to submit these documents.
+As part of an audit under the Act to Combat Undeclared Work and Unlawful Employment, posted workers may also be contacted after their posting has ended.
+table of contents
+Section 16
+Notification requirement
+(1) An employer established abroad which employs a worker or several workers in one of the economic sectors or branches of industry referred to in section 2a of the Act to Combat Undeclared Work and Unlawful Employment within the area of application of this Act is required, before the start of each work or service, to submit written notification in German to the competent customs authority which contains all the particulars which are essential for the audit. The following particulars are ʻessentialʼ:
+1. the family name, first name, date of birth, nationality and contact data of those workers employed within the area of application of this Act,
+2. the start and anticipated duration of the employment,
+3. the place of employment,
+4. the place in Germany where the documents as required under section 17 are kept available,
+5. the family name, first name and the address in Germany of an authorised recipient
+6. the sector to which the workers are to be posted,
+7. the activity or position of workers working within the scope of this Act for the duration of their employment and
+8. the family name, first name or the company name and address of the contracting party.
+The employer referred to in sentence 1 is required immediately to notify any changes to these particulars.
+(2) In derogation from subsection (1), an employer established in another Member State of the European Union, the European Economic Area or the United Kingdom of Great Britain and Northern Ireland is required before the employment of a driver for the provision of transport services for goods or passengers in Germany as referred to in section 36 (1) of the Posted Workers Act starts to transmit to the competent customs authority a notification in electronic form which contains the following particulars:
+1. the identity of the operator, where this is available in the form of the number of the Community licence,
+2. the family name and first name as well as address in the state of establishment of an authorised recipient,
+3. the family name, first name, date of birth, address and the number of the driving licence of the driver,
+4. the start date of the driver’s contract of employment and the law applicable to it,
+5. the anticipated start and end dates of the driver’s employment in Germany,
+6. the number plates of the motor vehicles to be used for the employment in Germany,
+7. whether the transport services to be performed by the driver are the carriage of goods or passengers and international carriage or cabotage operations;
+the notification must be transmitted using the electronic interface of the Internal Market Information System within the meaning of Article 1 in conjunction with Article 5 (a) of Regulation (EU) No 1024/2012 of the European Parliament and of the Council of 25 October 2012 on administrative cooperation through the Internal Market Information System and repealing Commission Decision 2008/49/EC (‘the IMI Regulation’) (OJ L 316, 14.11.2012, p. 1) as last amended by Regulation (EU) 2020/1055 (OJ L 249, 31.7.2020, p. 17). Subsection (1) sentence 3 applies accordingly.
+(3) Where a temporary work agency established abroad temporarily supplies a worker or several workers to perform work for a user enterprise, that temporary work agency is required, under the conditions of subsection (1) sentence 1, to transmit written notification in German to the competent customs authority before the start of each work or service in one of the economic sectors or branches of industry referred to in section 2a of the Act to Combat Undeclared Work and Unlawful Employment which contains the following particulars:
+1. the family name, first name, date of birth, nationality and contact data of those workers who are being temporarily supplied,
+2. the start and duration of the posting,
+3. the place of employment,
+4. the place in Germany where the documents as required under section 17 are kept available,
+5. the family name, first name and address in Germany of an authorised recipient for the temporary work agency,
+6. the sector to which the workers are to be posted,
+7. the activity or position of workers working within the scope of this Act for the duration of their employment, and
+8. the family name, first name or company name, as well as the address of the user enterprise.
+Subsection (1) sentence 3 applies accordingly.
+(4) The Federal Ministry of Finance may, in consultation with the Federal Ministry of Labour and Social Affairs, determine, by way of a statutory instrument not requiring the approval of the Bundesrat,
+1. in which manner and under which technical and organisational conditions a registration or a notification of change may, in derogation from subsection (1) sentence 1 and sentence 3, subsection (2) and subsection (3) sentence 1 and sentence 2 be submitted in electronic form,
+2. under which conditions no notification of changes need be made by way of exception, and
+3. how the notification procedure can be simplified or modified insofar as the posted workers are employed in the context of regularly recurring work or services or other specific features of the work to be performed or the services to be provided so require.
+(5) The Federal Ministry of Finance may determine the competent authority as referred to in subsection (1) sentence 1, subsection (2) sentence 1 and subsection (3) sentence 1 by way of a statutory instrument not requiring the approval of the Bundesrat.
+table of contents
+Section 17
+Preparation and keeping available of documents
+(1) An employer who employs workers in accordance with section 8 (1) of Book Four of the Social Code or in one of the economic sectors or branches of industry referred to in section 2a of the Act to Combat Undeclared Work and Unlawful Employment is required to record the start, end and length of the daily working time of those workers no later than the end of the seventh calendar day following the day on which the work was performed and to retain these records for at least two years from the effective date applicable to the record. Sentence 1 applies accordingly to a user enterprise to which a temporary work agency temporarily supplies a worker or several workers to perform work in one of the branches of industry referred to in section 2a of the Act to Combat Undeclared Work and Unlawful Employment. Sentence 1 does not apply to employment relationships in accordance with section 8a of Book Four of the Social Code.
+(2) Employers within the meaning of subsection (1) are required to keep available, in Germany and in German, those documents which are required for the monitoring of compliance with the obligations under section 20 in conjunction with section 2 for the entire duration of the workers’ actual employment within the area of application of this Act, at least for the duration of the entire work or service, but no longer than two years overall. Upon the request of the audit authority, the documents are also to be kept available at the place of employment.
+(2a) In derogation from subsection (2), an employer established in another Member State of the European Union or the European Economic Area must ensure that the driver employed to provide transport services for goods or passengers in Germany as referred to in section 36 (1) of the Posted Workers Act has at his or her disposal the following documents in paper or electronic form:
+1. a copy of the notification transmitted in compliance with section 16 (2),
+2. evidence of the transport operations, in particular electronic consignment notes or the evidence mentioned in Article 8 (3) of Regulation (EC) No 1072/2009 of the European Parliament and of the Council of 21 October 2009 on common rules for access to the international road haulage market (OJ L 300, 14.11.2009, p. 72), as last amended by Regulation (EU) 2020/1055 (OJ L 249, 31.7.2020, p. 17), and
+3. all tachograph records and in particular the country symbols mentioned in Article 34 (6) (f) and (7) of Regulation (EU) No 165/2014 of the European Parliament and of the Council of 4 February 2014 on tachographs in road transport, repealing Council Regulation (EEC) No 3821/85 on recording equipment in road transport and amending Regulation (EC) No 561/2006 of the European Parliament and of the Council on the harmonisation of certain social legislation relating to road transport (OJ L 60, 28.2.2014, p. 1), as last amended by Regulation (EU) 2020/1054 (OJ L 249, 31.7.2020, p. 1), of the Member States in which the driver was present when carrying out international road transport operations or cabotage operations or the recordings as referred to in section 1 (6) sentences 1 and 2 of the Vehicle Crew Ordinance (
+Fahrpersonalverordnung
+) of 27 June 2005 (Federal Law Gazette I, p. 1882), as last amended by Article 1 of the Ordinance of 8 August 2017 (Federal Law Gazette I, p. 3158).
+Where employed in Germany as referred to in section 36 (1) of the Posted Workers Act, the driver must keep the documents placed at his or her disposal in accordance with sentence 1 and produce them to the customs authorities on request in paper or electronic form; if not employed in Germany as referred to in section 36 (1) of the Posted Workers Act, the obligation under the first half-sentence applies only in the framework of a roadside check in respect of the documents as referred to in sentence 1 nos. 2 and 3.
+(2b) After the employment in Germany of a driver as referred to in section 36 (1) of the Posted Workers Act has ended, the employer established in another Member State of the European Union or the European Economic Area must on request send to the customs authorities via the electronic interface connected to the Internal Market Information System the following documents within eight weeks from the date of the request:
+1. copies of the documents as required by subsection (2a) sentence 1 nos. 2 and 3,
+2. documentation relating to the remuneration of the driver including proof of payments,
+3. the employment contract or an equivalent document within the meaning of Article 3 (1) of Council Directive 91/533/EEC of 14 October 1991 on an employer's obligation to inform employees of the conditions applicable to the contract or employment relationship (OJ L 288, 18.10.1991, p. 32) and
+4. time-recording documentation relating to the driver’s work, in particular tachograph records.
+The customs authorities may request the documents as referred to in sentence 1 only for such period of employment as referred to in section 36 (1) of the Posted Workers Act which at the date of the request has ended.
+If, notwithstanding employment in Germany within the meaning of section 36 (1) of the Posted Workers Act, a notification as required by section 16 (2) was not transmitted, the employer established in another Member State of the European Union or the European Economic Area must on request send to the customs authorities the documents as referred to in sentence 1, outside of the electronic interface connected to the Internal Market Information System, in paper or electronic form.
+(3) The Federal Ministry of Labour and Social Affairs may, by way of a statutory instrument not requiring the approval of the Bundesrat, restrict or extend the employer’s, the temporary work agency’s or a user enterprise’s obligations under section 16 and subsections (1) and (2) in respect of certain groups of workers or economic sectors or branches of industry.
+(4) The Federal Ministry of Finance may, in consultation with the Federal Ministry of Labour and Social Affairs, determine, by way of a statutory instrument not requiring the approval of the Bundesrat, how the employer’s obligation to record the daily working time of those workers whom that employer employs and to retain those records may be simplified or modified insofar as the specific features of the work to be performed or service to be provided or the specific features of the respective economic sector or branch of industry so require.
+table of contents
+Section 18
+Cooperation between domestic and foreign authorities
+(1) The customs authorities notify the competent local
+Land
+financial authorities of notifications made in accordance with section 16 (1) and (3). The
+Land
+financial authorities may access using the Internal Market Information System information related to the notifications submitted in accordance with section 16 (2).
+(2) The customs authorities and other authorities referred to in section 2 of the Act to Combat Undeclared Work and Unlawful Employment may, in accordance with data protection regulations, also cooperate with authorities in other Contracting States to the Agreement on the European Economic Area which are responsible for carrying out tasks corresponding to those under this Act or for combating illegal employment or which can provide information about whether an employer is fulfilling the obligations under section 20. Rules governing international mutual assistance in criminal matters remain unaffected thereby.
+(3) The customs authorities notify the Central Trade and Industry Register of any decisions on regulatory fines in accordance with section 21 (1) to (3) once they have become final if the fine amounts to more than 200 euros.
+table of contents
+Section 19
+Exclusion from public procurement procedures
+(1) Applicants on whom a fine of at least 2,500 euros has been imposed on account of a breach of section 21 (1) nos. 1 to 10, 12 and 13 or (2) are generally to be excluded from participating in a tender for a delivery, construction or service contract of one of the contracting authorities referred to in sections 99 and 100 of the Act against Restraints of Competition (
+Gesetz gegen Wettbewerbsbeschränkungen
+) for an appropriate period until their reliability has been proven to be re-established.
+(2) The authorities responsible for prosecuting or punishing the regulatory offences referred to in section 21 (1) nos. 1 to 10, 12 and 13 or (2) may, upon request, provide the information required to the public contracting authorities referred to in section 99 of the Act against Restraints of Competition and to those agencies which keep pre-qualification directories or directories of entrepreneurs and suppliers admitted by public contracting authorities.
+(3) Within the framework of their activities, the public contracting authorities referred to in subsection (2) request information from the Competition Register regarding final decisions on regulatory fines imposed on account of one of the regulatory offences referred to in section 21 (1) nos. 1 to 10, 12 and 13 or (2) or request applicants to make a declaration stating that the conditions for exclusion referred to in subsection (1) are not met. Where an applicant makes a declaration, the public contracting authorities referred to in subsection (2) may at any time request additional information from the Competition Register.
+(4) In the case of contracts with an estimated value of 50,000 euros or more, excluding VAT, a public contracting authority as referred to in subsection (2) requests information from the Competition Register concerning the applicant who is to be awarded the contract.
+(5) Applicants are to be heard before a decision is taken on their exclusion.
+table of contents
+Section 20
+Employer’s duties to pay minimum wage
+Employers established in Germany or abroad are obligated to pay workers employed by them in Germany remuneration of no less than the amount of the minimum wage in accordance with section 1 (2) at the point in time referred to in section 2 (1) sentence1 no. 2 at the latest.
+table of contents
+Section 21
+Regulatory fines provisions
+(1) Whoever intentionally or negligently,
+1. contrary to section 15, in conjunction with section 5 (1) sentence 1 no. 1 of the Act to Combat Undeclared Work and Unlawful Employment, does not acquiesce to or does not cooperate with an audit,
+2. contrary to section 15, in conjunction with section 5 (1) sentence 1 no. 2 of the Act to Combat Undeclared Work and Unlawful Employment, does not acquiesce to entry into property or business premises,
+3. contrary to section 15, in conjunction with section 5 (1) sentence 1 no 3 (a) of the Act to Combat Undeclared Work and Unlawful Employment, does not provide the information referred to therein, does not do so correctly, in full, in the prescribed manner or in good time,
+4. contrary to section 15 in conjunction with section 5 (1) sentence 1 no 3 (b) of the Act to Combat Undeclared Work and Unlawful Employment, does not provide or submit a document referred to therein, does not so correctly, in full or in the prescribed manner,
+5. contrary to section 15 in conjunction with section 5 (1) sentence 1 no. 4 of the Act to Combat Undeclared Work and Unlawful Employment, does not allow access to a document referred to therein, does not so correctly or in good time,
+6. contrary to section 16 (1) sentence 1, subsection (2) sentence 1 or subsection (3) sentence 1, does not submit notification, does not do so correctly, in full, in the prescribed manner or in good time, or does not pass on notification, does not do so correctly, in full, in the prescribed manner or in good time,
+7. contrary to section 16 (1) sentence 3, also in conjunction with subsection (2) sentence 2 or subsection (3) sentence 2, does not give notification of changes, does not do so correctly, in full, in the prescribed manner or in good time,
+8. contrary to section 17 (1) sentence 1, also in conjunction with sentence 2, does not prepare records, does not do so correctly, in full or in good time, or does not retain them or does not retain them for at least two years,
+9. contrary to section 17 (2), does not keep available a document, does not do so correctly, in full or in the prescribed manner,
+10. contrary to section 17 (2a) sentence 1, does not ensure that the documents mentioned therein are available,
+11. contrary to section 17 (2a) sentence 2, does not produce a document, does not do so correctly, in full, in the prescribed manner or in good time,
+12. contrary to section 17 (2b) sentence 1 or 3, does not submit a document, does not do so correctly, in full, in the prescribed manner or in good time, or
+13. contrary to section 20, does not pay the remuneration referred to therein or does not do so in good time,
+is deemed to have committed a regulatory offence.
+(2) Whoever has a significant amount of work performed or services provided by contracting, in the capacity as entrepreneur, another entrepreneur and knows or negligently does not know that that entrepreneur, in fulfilling the contract,
+1. contrary to section 20, does not pay the remuneration referred to therein or does not do so in good time, or
+2. uses a subcontractor or permits a subcontractor to act who, contrary to section 20, does not pay the remuneration referred to therein or does not do so in good time,
+is deemed to have committed a regulatory offence.
+(3) In the cases referred to in subsection (1) no. 13 and subsection (2), a fine of up to 500,000 euros may be imposed for the regulatory offence, in the cases referred to in subsection (1) no. 8 a fine of up to 50,000 euros, in the remaining cases a fine of up to 30,000 euros.
+(4) ʻAdministrative authoritiesʼ within the meaning of section 36 (1) no. 1 of the Act on Regulatory Offences (
+Gesetz über Ordnungswidrigkeiten
+) are those authorities referred to in section 14, each in respect of their own remit.
+(5) The Federal Administrative Enforcement Act (
+Verwaltungs-Vollstreckungsgesetz des Bundes
+) applies to enforcement in favour of the federal authorities and legal entities under public law directly under Federal Government control, as well as to enforcement of asset seizure in accordance with section 111e of the Code of Criminal Procedure (
+Strafprozeßordnung
+) in conjunction with section 46 of the Act on Regulatory Offences by the authorities referred to in section 14.
+table of contents
+Division 4
+Final provisions
+table of contents
+Section 22
+Personal scope
+(1) This Act applies to workers. Interns within the meaning of section 26 of the Vocational Training Act (
+Berufsbildungsgesetz
+) are regarded as workers within the meaning of this Act, unless they are doing
+1. an internship which is mandatory pursuant to a provision under education law in respect of schools, vocational training regulations, a provision under education law in respect of tertiary education or as part of vocational training at a vocational academy regulated by law,
+2. an internship of up to three months as a period of vocational orientation or prior to commencing a higher education course,
+3. an internship of up to three months which accompanies vocational training or tertiary education, unless such an internship relationship existed with the same trainee prior thereto, or
+4. introductory training in accordance with section 54a of Book Three of the Social Code (
+Sozialgesetzbuch III
+) or preparation for vocational training in accordance with sections 68 to 70 of the Vocational Training Act.
+Without regard to the designation of the legal relationship, an intern is deemed to be anyone who, in accordance with the actual arrangement and implementation of the contractual relationship, is undergoing a specific activity in a business enterprise for a fixed period of time in order to acquire practical knowledge and experience in preparation for an occupational activity, although this does not constitute vocational training within the meaning of the Vocational Training Act or practical training of a comparable nature.
+(2) Those persons referred to in section 2 (1) and (2) of the Youth Employment Protection Act (
+Jugendarbeitsschutzgesetz
+) who have not completed any vocational training are not regarded as workers within the meaning of this Act.
+(3) Remuneration paid to those employed for the purposes of their vocational training and to voluntary workers are not regulated by this Act.
+(4) In the first six months of their employment the minimum wage does not apply to the employment relationships of workers who were classed as long-term unemployed within the meaning of section 18 (1) of Book Three of the Social Code immediately prior to starting their employment. On 1 June 2016 the Federal Government is to report to the legislative bodies as regards the extent to which the rule set out in sentence 1 has promoted the reintegration of the long-term unemployed into the labour market and is to give an assessment regarding whether this rule should continue to apply.
+table of contents
+Section 23
+Evaluation
+An evaluation of this Act is to be conducted in 2020.
+table of contents
+Section 24
+(repealed)
+zum Seitenanfang
+Impressum
+Datenschutz
+Barrierefreiheitserklärung
+Feedback-Formular
+Druckansicht

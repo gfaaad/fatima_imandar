@@ -4,7 +4,8 @@ Health check endpoints for application and database monitoring.
 
 from fastapi import APIRouter, Response, status
 from app.core.config import settings
-from app.db.session import check_database_connection
+from app.db.schema_guard import EXPECTED_SCHEMA_VERSION, schema_status
+from app.db.session import check_database_connection, get_engine
 from app.schemas.health import HealthResponse, DatabaseHealthResponse
 
 router = APIRouter(tags=["Health"])
@@ -48,8 +49,15 @@ def get_database_health(response: Response) -> DatabaseHealthResponse:
             detail=message,
         )
 
+    current, version = schema_status(get_engine())
+    if not current:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return DatabaseHealthResponse(
-        status="healthy",
+        status="healthy" if current else "migration_pending",
         database="connected",
-        detail=message,
+        detail=message if current else
+        "Connected, but the schema is out of date. Apply backend/migrations/sql/0002_platform.sql.",
+        schema_version=version,
+        required_schema_version=EXPECTED_SCHEMA_VERSION,
+        schema_current=current,
     )

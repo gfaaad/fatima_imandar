@@ -4,7 +4,7 @@ import { COUNTRIES_DATA } from '../../data/countriesData';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { CostCalculatorService } from '../../services/costCalculator';
 import { CurrencyService } from '../../services/currencyService';
-import { apiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
+import { ApiError, apiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
 import { Globe, Info, Brain, AlertTriangle, Sparkles } from 'lucide-react';
 
 export const CountryComparisonView: React.FC = () => {
@@ -36,7 +36,7 @@ export const CountryComparisonView: React.FC = () => {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn('Unable to load World Bank economic indicators:', err);
-      setEconomicError(`Live World Bank indicators: ${msg}. Showing baseline structural metrics.`);
+      setEconomicError(`World Bank indicators could not be loaded: ${msg}`);
     } finally {
       setIsLoadingEconomic(false);
     }
@@ -57,39 +57,45 @@ export const CountryComparisonView: React.FC = () => {
       if (match) timelineMonths = parseInt(match[0], 10);
     }
 
-    try {
-      const countryCodes = ['SG', 'AE', 'DE'];
-      const results: Record<string, MlPredictionResponse> = {};
+    const countryCodes = ['SG', 'AE', 'DE'];
+    const revenue = activePlan.profile.annualRevenueUSD;
+    const settled = await Promise.allSettled(
+      countryCodes.map((code) =>
+        apiService.predictMlReadiness({
+          country: code,
+          industry: activePlan.profile.industry,
+          business_model: activePlan.profile.businessModel,
+          team_size: teamSize,
+          // Not provided → 0 (pre-revenue); the UI states this assumption below.
+          annual_revenue: typeof revenue === 'number' && revenue >= 0 ? revenue : 0,
+          budget: budgetUSD,
+          timeline_months: timelineMonths,
+          strategic_goals: activePlan.objectives?.[0] || 'market_expansion',
+          weights: activePlan.factorWeights as unknown as Record<string, number>,
+        }),
+      ),
+    );
 
-      await Promise.all(
-        countryCodes.map(async (code) => {
-          try {
-            const pred = await apiService.predictMlReadiness({
-              country: code,
-              industry: activePlan.profile.industry,
-              business_model: activePlan.profile.businessModel,
-              team_size: teamSize,
-              annual_revenue: activePlan.profile.annualRevenueUSD || 200000,
-              budget: budgetUSD,
-              timeline_months: timelineMonths,
-              strategic_goals: activePlan.objectives?.[0] || 'market_expansion',
-              weights: activePlan.factorWeights as unknown as Record<string, number>,
-            });
-            results[code] = pred;
-          } catch (err) {
-            console.warn(`ML prediction unavailable for ${code}:`, err);
-          }
-        })
-      );
-
-
-      setMlPredictions(results);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setMlError(`ML Readiness inference service unavailable: ${msg}. Displaying rule-based baseline.`);
-    } finally {
-      setIsLoadingMl(false);
+    const results: Record<string, MlPredictionResponse> = {};
+    const failures: string[] = [];
+    settled.forEach((r, i) => {
+      if (r.status === 'fulfilled') {
+        results[countryCodes[i]] = r.value;
+      } else {
+        const reason = r.reason instanceof ApiError ? r.reason.detail : r.reason instanceof Error ? r.reason.message : String(r.reason);
+        failures.push(`${countryCodes[i]}: ${reason}`);
+      }
+    });
+    setMlPredictions(results);
+    const notes: string[] = [];
+    if (failures.length) {
+      notes.push(`ML estimate unavailable for ${failures.join('; ')}. Rule-based scores are shown for those countries.`);
     }
+    if (!(typeof revenue === 'number' && revenue >= 0)) {
+      notes.push('Annual revenue is not set in the company profile, so the ML estimate assumes 0 (pre-revenue).');
+    }
+    setMlError(notes.length ? notes.join(' ') : null);
+    setIsLoadingMl(false);
   }, [activePlan]);
 
   useEffect(() => {

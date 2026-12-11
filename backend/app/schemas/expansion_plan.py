@@ -7,8 +7,17 @@ from datetime import datetime
 import uuid
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import NoInspectionAvailable
 from app.schemas.company import CompanyResponse
 from app.schemas.workforce import WorkforceRequirementResponse
+
+
+def _unloaded_attrs(obj) -> set:
+    try:
+        return set(sa_inspect(obj).unloaded)
+    except NoInspectionAvailable:
+        return set()
 
 
 class ExpansionPlanBase(BaseModel):
@@ -141,6 +150,10 @@ class ExpansionPlanResponse(BaseModel):
     costOverrides: Dict[str, float] = Field(default_factory=dict)
     completed_checklist: List[str] = Field(default_factory=list)
     completedChecklistIds: List[str] = Field(default_factory=list)
+    status: Optional[str] = "draft"
+    current_step: Optional[int] = None
+    workflow_state: Dict[str, Any] = Field(default_factory=dict)
+    workspace_id: Optional[uuid.UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -174,12 +187,19 @@ class ExpansionPlanResponse(BaseModel):
                 "costOverrides": cost_overrides,
                 "completed_checklist": completed_checklist,
                 "completedChecklistIds": completed_checklist,
+                "status": getattr(data, "status", None) or "draft",
+                "current_step": getattr(data, "current_step", None),
+                "workflow_state": getattr(data, "workflow_state", None) or {},
+                "workspace_id": getattr(data, "workspace_id", None),
                 "created_at": getattr(data, "created_at"),
                 "updated_at": getattr(data, "updated_at"),
             }
-            if hasattr(data, "workforce"):
+            # Only include relationships that are already loaded. hasattr()/getattr() on an
+            # unloaded relationship would trigger a lazy query per plan (N+1 on list endpoints).
+            unloaded = _unloaded_attrs(data)
+            if "workforce" not in unloaded and hasattr(data, "workforce"):
                 res["workforce"] = getattr(data, "workforce")
-            if hasattr(data, "company"):
+            if "company" not in unloaded and hasattr(data, "company"):
                 res["company"] = getattr(data, "company")
             return res
         return data

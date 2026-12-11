@@ -1168,7 +1168,7 @@ body {
   border-bottom: 1px solid var(--border-color);
   padding: 0 24px;
   position: sticky;
-  top: 68px;
+  top: var(--anav-height, 72px);
   z-index: 900;
 }
 
@@ -2181,3 +2181,97 @@ body {
   background-color: #10B981;
 }
 
+
+/* ---------------------------------------------------------------- auth & system banner */
+.auth-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f6f9;
+  padding: 24px;
+  font-size: 14px;
+  color: #1f2937;
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 1px solid #dfe3ea;
+  border-radius: 8px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-brand { font-weight: 800; letter-spacing: 2px; color: #003e8f; font-size: 13px; }
+.auth-title { font-size: 22px; font-weight: 700; margin: 8px 0 0; color: #0f1b2d; }
+.auth-subtitle { color: #6b7280; margin: 0 0 16px; font-size: 13px; }
+.auth-label { font-size: 12px; font-weight: 600; color: #374151; margin-top: 8px; }
+.auth-input {
+  border: 1px solid #cfd5df;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.auth-input:focus { outline: 2px solid #003e8f33; border-color: #003e8f; }
+.auth-hint { font-size: 11px; color: #6b7280; }
+.auth-error { background: #fdecec; color: #9b1c1c; border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
+.auth-info { background: #eaf2fd; color: #0b3d80; border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
+.auth-submit { margin-top: 16px; justify-content: center; }
+.auth-links { display: flex; gap: 14px; justify-content: center; margin-top: 12px; }
+.auth-links button { background: none; border: none; color: #003e8f; font-size: 12px; cursor: pointer; padding: 0; }
+
+.system-banner { padding: 8px 20px; font-size: 12.5px; line-height: 1.5; border-bottom: 1px solid transparent; }
+.system-banner--info { background: #f1f5fb; color: #334155; border-color: #dbe3ee; }
+.system-banner--warning { background: #fff8e6; color: #7a4b00; border-color: #f1dfb0; }
+.system-banner--error { background: #fdecec; color: #8a1c1c; border-color: #f3c7c7; }
+.system-banner__action { background: none; border: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+
+/* ---------------------------------------------------------------- user menu */
+.user-menu { position: relative; display: flex; gap: 6px; align-items: center; }
+.user-menu__icon-btn {
+  position: relative; width: 32px; height: 32px; border-radius: 6px; border: 1px solid #dfe3ea;
+  background: #fff; color: #334155; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.user-menu__icon-btn:hover { background: #f4f6f9; }
+.user-menu__badge {
+  position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px;
+  background: #b42318; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+}
+.user-menu__panel {
+  position: absolute; right: 0; top: 40px; width: 320px; max-height: 420px; overflow: auto; z-index: 1000;
+  background: #fff; border: 1px solid #dfe3ea; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 27, 45, 0.12);
+  padding: 12px; font-size: 12.5px; color: #1f2937;
+}
+.user-menu__panel-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; word-break: break-all; }
+.user-menu__meta { color: #6b7280; margin-bottom: 10px; line-height: 1.5; }
+.user-menu__role { text-transform: capitalize; font-weight: 600; color: #003e8f; }
+.user-menu__empty { color: #6b7280; padding: 8px 0; }
+.user-menu__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.user-menu__item { border: 1px solid #edf0f4; border-radius: 6px; padding: 8px 10px; }
+.user-menu__item.is-unread { border-left: 3px solid #003e8f; }
+.user-menu__item-title { font-weight: 600; }
+.user-menu__item-msg { color: #374151; margin: 2px 0 4px; }
+.user-menu__item-meta { color: #6b7280; font-size: 11px; }
+.user-menu__item-meta button, .user-menu__item-meta a { background: none; border: none; padding: 0; color: #003e8f; cursor: pointer; font: inherit; }
+.user-menu__ws { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: #374151; }
+.user-menu__ws select { padding: 6px; border-radius: 6px; border: 1px solid #cfd5df; }
+.user-menu__signout {
+  display: inline-flex; gap: 6px; align-items: center; border: 1px solid #dfe3ea; background: #fff;
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px;
+}
+
+
+/* Workflow stepper + supporting-views strip share one sticky block so they never overlap. */
+.subnav-sticky {
+  position: sticky;
+  top: var(--anav-height, 72px);
+  z-index: 900;
+}
+.subnav-sticky .subnav-strip {
+  position: static;
+}
+.subnav-sticky .subnav-strip + .subnav-strip {
+  border-top: none;
+}

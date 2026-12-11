@@ -38,6 +38,32 @@ class Settings(BaseSettings):
     CACHE_TTL_COMPETITORS: int = 1800
     CACHE_TTL_ECONOMIC: int = 86400
     CACHE_TTL_FX: int = 3600
+    # Fallback/degraded results are cached only briefly so recovery is quick.
+    CACHE_TTL_FAILURE: int = 300
+
+    # OpenStreetMap usage policy asks for an identifiable User-Agent with a real contact.
+    OSM_CONTACT: str = ""
+
+    # LLM (Gemini) for grounded regulatory answers. Empty key => retrieval-only mode.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash-lite"
+
+    # RAG retrieval
+    RAG_MIN_SIMILARITY: float = 0.30
+
+    # Supabase Auth. When SUPABASE_URL is empty, auth runs in "disabled" mode
+    # (local development only) and every request acts as an anonymous local user.
+    SUPABASE_URL: str = ""
+    SUPABASE_JWT_SECRET: str = ""  # only for legacy HS256 projects
+    SUPABASE_JWT_AUDIENCE: str = "authenticated"
+
+    # Uploads
+    MAX_UPLOAD_MB: int = 15
+    UPLOAD_DIR: str = ""
+
+    # Simple in-process rate limit (requests per minute per client IP)
+    RATE_LIMIT_PER_MINUTE: int = 240
 
     ALLOWED_ORIGINS: Union[List[str], str] = [
         "http://localhost:5173",
@@ -113,6 +139,14 @@ class Settings(BaseSettings):
         )
 
         return not any(item in url for item in placeholders)
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.SUPABASE_URL.strip())
+
+    @property
+    def upload_path(self) -> Path:
+        return Path(self.UPLOAD_DIR) if self.UPLOAD_DIR else BACKEND_DIR / "storage" / "uploads"
 
     def sanitized_database_url(self) -> str:
         """Mask credentials before displaying a URL in logs."""

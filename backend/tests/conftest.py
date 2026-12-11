@@ -3,6 +3,13 @@ Pytest configuration, isolated in-memory test database, and client fixtures.
 Guarantees tests NEVER connect to or modify production or Supabase databases.
 """
 
+import os
+
+# Must be set before the app is imported: disables the scheduler, RAG warm-up and
+# production-only startup checks.
+os.environ["ENVIRONMENT"] = "test"
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
+
 from typing import Generator
 import pytest
 from fastapi.testclient import TestClient
@@ -26,12 +33,19 @@ test_engine = sa.create_engine(
 # Enable SQLite foreign key enforcement
 @sa.event.listens_for(test_engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
+    # Let SQLAlchemy (not pysqlite) control transactions so SAVEPOINTs work.
+    dbapi_connection.isolation_level = None
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+@sa.event.listens_for(test_engine, "begin")
+def do_begin(conn):
+    conn.exec_driver_sql("BEGIN")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -51,7 +65,9 @@ def db_session() -> Generator[Session, None, None]:
     """
     connection = test_engine.connect()
     transaction = connection.begin()
-    session = TestingSessionLocal(bind=connection)
+    # Service-level commit()/rollback() only release/roll back a SAVEPOINT, so each
+    # test still ends with a full rollback and tests stay isolated.
+    session = TestingSessionLocal(bind=connection, join_transaction_mode="create_savepoint")
 
     yield session
 
@@ -75,3 +91,11 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_live_photon():
+    """Tests never call the live Photon fallback; individual tests patch it when they need results."""
+    from unittest.mock import AsyncMock, patch
+    with patch("app.services.osm_service._photon_elements", new_callable=AsyncMock, return_value=None):
+        yield

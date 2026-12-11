@@ -7,6 +7,9 @@ import logging
 from typing import Generator, Optional, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy import create_engine, text
+
+from app.core.errors import AppError
+from app.db.schema_guard import EXPECTED_SCHEMA_VERSION, schema_status
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
@@ -72,6 +75,16 @@ def get_db() -> Generator[Session, None, None]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database engine could not be initialized.",
+        )
+
+    ok, version = schema_status(get_engine())
+    if not ok:
+        raise AppError(
+            f"Database migration pending: schema is at {version or 'baseline'}, "
+            f"this version of ARGUS requires {EXPECTED_SCHEMA_VERSION}. Apply "
+            "backend/migrations/sql/0002_platform.sql in the Supabase SQL Editor.",
+            503,
+            "migration_pending",
         )
 
     db: Session = factory()

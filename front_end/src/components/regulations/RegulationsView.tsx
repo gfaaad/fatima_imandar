@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import { RegulatoryMonitorPanel } from './RegulatoryMonitorPanel';
+import React, { useEffect, useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
-import type { RAGSearchResponse } from '../../services/ragService';
-import { RAGService } from '../../services/ragService';
+import {
+  apiService,
+  ApiError,
+  type RegulatoryCoverageItem,
+  type RegulatoryQueryResponse,
+} from '../../services/apiService';
 import { COUNTRIES_DATA } from '../../data/countriesData';
+import { safeHttpUrl } from '../../utils/safe';
 import {
   Search,
   ShieldAlert,
@@ -13,16 +19,37 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-const SUPPORTED_RAG_COUNTRIES = ['SG', 'AE', 'DE'];
+const MODE_LABEL: Record<RegulatoryQueryResponse['mode'], string> = {
+  retrieval_augmented: 'AI answer grounded in cited passages',
+  retrieval_only: 'Retrieved passages (AI synthesis unavailable)',
+  no_answer: 'Not covered by indexed sources',
+  unsupported: 'Jurisdiction not supported',
+};
 
 export const RegulationsView: React.FC = () => {
   const { selectedCountryCode, setSelectedCountryCode } = usePlan();
   const country = COUNTRIES_DATA[selectedCountryCode] || COUNTRIES_DATA['SG'];
 
   const [userQuery, setUserQuery] = useState('');
-  const [ragResult, setRagResult] = useState<RAGSearchResponse | null>(null);
+  const [ragResult, setRagResult] = useState<RegulatoryQueryResponse | null>(null);
+  const [isQuerying, setIsQuerying] = useState(false);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<RegulatoryCoverageItem[] | null>(null);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
 
-  const isRagAvailable = SUPPORTED_RAG_COUNTRIES.includes(country.code);
+  useEffect(() => {
+    let alive = true;
+    apiService
+      .getRegulatoryCoverage()
+      .then((c) => alive && setCoverage(c))
+      .catch((err) => alive && setCoverageError(err instanceof Error ? err.message : String(err)));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const countryCoverage = coverage?.find((c) => c.country_code === country.code);
+  const isRagAvailable = !!countryCoverage?.available;
 
   const sampleQueries = [
     'Can I hire 10 foreign customer-support employees?',
@@ -32,11 +59,19 @@ export const RegulationsView: React.FC = () => {
     'Does data protection law (PDPA/GDPR) apply to my company?',
   ];
 
-  const handleSearch = (queryText: string) => {
-    const q = queryText || userQuery;
-    if (!q.trim()) return;
-    const res = RAGService.query(q, country.code);
-    setRagResult(res);
+  const handleSearch = async (queryText: string) => {
+    const q = (queryText || userQuery).trim();
+    if (q.length < 2 || isQuerying) return;
+    setIsQuerying(true);
+    setQueryError(null);
+    try {
+      setRagResult(await apiService.queryRegulatoryAssistant({ query: q, country_code: country.code, top_k: 5 }));
+    } catch (err) {
+      setRagResult(null);
+      setQueryError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsQuerying(false);
+    }
   };
 
   return (
@@ -81,6 +116,7 @@ export const RegulationsView: React.FC = () => {
                 onClick={() => {
                   setSelectedCountryCode(code);
                   setRagResult(null);
+                  setQueryError(null);
                 }}
               >
                 <span>{c.flag}</span>
@@ -116,12 +152,18 @@ export const RegulationsView: React.FC = () => {
           />
           <div>
             <div style={{ fontSize: '12px', fontWeight: 800, color: isRagAvailable ? '#003E8F' : '#718096', textTransform: 'uppercase' }}>
-              {isRagAvailable ? `${country.name.toUpperCase()} — RAG AVAILABLE` : `${country.name.toUpperCase()} — RAG NOT AVAILABLE`}
+              {coverage === null && !coverageError
+                ? `${country.name.toUpperCase()} — CHECKING INDEX…`
+                : isRagAvailable
+                  ? `${country.name.toUpperCase()} — INDEXED SOURCES AVAILABLE`
+                  : `${country.name.toUpperCase()} — NO INDEXED SOURCES`}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '1px' }}>
-              {isRagAvailable
-                ? `Verified statutory knowledge base connected for ${country.name}. Cites official laws, gazettes, and ministry guidelines.`
-                : 'Regulatory intelligence has not yet been configured for this country. Official source records are pending verification.'}
+              {coverageError
+                ? `Regulatory service unreachable: ${coverageError}`
+                : isRagAvailable
+                  ? `${countryCoverage?.indexed_chunks ?? 0} indexed passages from ${countryCoverage?.source_documents ?? 0} source document(s). Answers cite the passages they use.`
+                  : `No official documents for ${country.name} have been indexed yet. Questions cannot be answered until they are.`}
             </div>
           </div>
         </div>
@@ -137,7 +179,7 @@ export const RegulationsView: React.FC = () => {
               fontWeight: 700,
             }}
           >
-            <ShieldCheck size={13} /> {country.officialSources.length} Official Sources
+            <ShieldCheck size={13} /> {country.officialSources.length} Reference links
           </span>
         )}
       </div>
@@ -169,9 +211,9 @@ export const RegulationsView: React.FC = () => {
                   {s.type}
                 </span>
                 <a
-                  href={s.url}
+                  href={safeHttpUrl(s.url) ?? undefined}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   style={{ color: 'var(--color-primary-blue)', display: 'inline-flex', alignItems: 'center', gap: '2px', fontSize: '11px' }}
                 >
                   <ExternalLink size={12} />
@@ -206,8 +248,8 @@ export const RegulationsView: React.FC = () => {
               />
             </div>
 
-            <button type="button" className="btn-primary" onClick={() => handleSearch(userQuery)}>
-              <Sparkles size={15} /> Ask RAG Advisor
+            <button type="button" className="btn-primary" disabled={isQuerying} onClick={() => handleSearch(userQuery)}>
+              <Sparkles size={15} /> {isQuerying ? 'Searching…' : 'Ask'}
             </button>
           </div>
 
@@ -243,42 +285,44 @@ export const RegulationsView: React.FC = () => {
           }}
         >
           <AlertCircle size={32} color="#718096" style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-dark-navy)' }}>RAG Not Available for {country.name}</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-dark-navy)' }}>No indexed sources for {country.name}</h3>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '480px', margin: '6px auto 0' }}>
-            Official statutory documents have not yet been ingested for this jurisdiction. Switch to Singapore, UAE, or Germany to query verified official records.
+            Official documents for this jurisdiction have not been ingested yet. The reference links above point to the
+            competent authorities.
+            {coverage && coverage.some((c) => c.available) &&
+              ` Indexed jurisdictions: ${coverage.filter((c) => c.available).map((c) => c.country_name).join(', ')}.`}
           </p>
         </div>
       )}
 
-      {/* RAG Answer Display Card */}
+      {queryError && (
+        <div className="argus-card" role="alert" style={{ marginBottom: '24px', borderLeft: '3px solid #B42318', fontSize: '13px' }}>
+          <strong>The question could not be answered.</strong> {queryError}
+        </div>
+      )}
+
       {ragResult && (
         <div
           className="argus-card"
-          style={{
-            marginBottom: '24px',
-            border: '1px solid var(--border-color)',
-            borderTop: '3px solid var(--color-primary-blue)',
-            backgroundColor: '#FFFFFF',
-          }}
+          style={{ marginBottom: '24px', borderTop: '3px solid var(--color-primary-blue)', backgroundColor: '#FFFFFF' }}
         >
-          <div className="flex-between" style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', marginBottom: '16px' }}>
+          <div className="flex-between" style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
             <div className="flex-gap-2">
               <BookOpen size={18} color="var(--color-primary-blue)" />
-              <strong style={{ fontSize: '14px', color: 'var(--color-dark-navy)' }}>STATUTORY ADVISORY RESPONSE</strong>
+              <strong style={{ fontSize: '14px', color: 'var(--color-dark-navy)' }}>{MODE_LABEL[ragResult.mode]}</strong>
             </div>
-            <span
-              className="tag-chip"
-              style={{
-                fontSize: '11px',
-                backgroundColor: 'var(--color-light-blue)',
-                color: 'var(--color-primary-blue)',
-                borderColor: 'rgba(0, 62, 143, 0.2)',
-                fontWeight: 700,
-              }}
-            >
-              {ragResult.matchedArticles.length} Statutory Records Cited
+            <span className="tag-chip" style={{ fontSize: '11px', fontWeight: 700 }}>
+              {ragResult.chunks.length} passage{ragResult.chunks.length === 1 ? '' : 's'}
+              {ragResult.model ? ` · ${ragResult.model}` : ''}
             </span>
           </div>
+
+          {ragResult.notice && (
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
+              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span>{ragResult.notice}</span>
+            </div>
+          )}
 
           <div
             style={{
@@ -296,59 +340,67 @@ export const RegulationsView: React.FC = () => {
             {ragResult.answer}
           </div>
 
-          {/* Matched Statutory Articles */}
-          <div style={{ marginBottom: '16px' }}>
-            <h4 style={{ fontSize: '11px', fontWeight: 800, marginBottom: '10px', textTransform: 'uppercase', color: 'var(--color-dark-navy)' }}>
-              CITED STATUTORY PROVISIONS & AUTHORITIES
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {ragResult.matchedArticles.map((art) => (
-                <div
-                  key={art.id}
-                  style={{
-                    padding: '12px 16px',
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color)',
-                  }}
-                >
-                  <div className="flex-between" style={{ marginBottom: '4px' }}>
-                    <strong style={{ fontSize: '13px', color: 'var(--color-dark-navy)' }}>
-                      {art.title} ({art.section})
-                    </strong>
-                    <a
-                      href={art.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ fontSize: '11px', color: 'var(--color-primary-blue)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}
+          {ragResult.chunks.length > 0 && (
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontSize: '11px', fontWeight: 800, marginBottom: '10px', textTransform: 'uppercase', color: 'var(--color-dark-navy)' }}>
+                Source passages
+              </h4>
+              <ol style={{ display: 'flex', flexDirection: 'column', gap: '8px', listStyle: 'none', padding: 0, margin: 0 }}>
+                {ragResult.chunks.map((chunk, idx) => {
+                  const url = safeHttpUrl(chunk.source_url);
+                  const cited = ragResult.citations.includes(idx + 1);
+                  return (
+                    <li
+                      key={`${chunk.source}-${chunk.chunk_id}`}
+                      style={{
+                        padding: '12px 16px',
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: '6px',
+                        border: cited ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
+                      }}
                     >
-                      <span>{art.sourceName}</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Last Verified: {art.lastVerified}</div>
-                </div>
-              ))}
+                      <div className="flex-between" style={{ marginBottom: '4px', gap: '8px' }}>
+                        <strong style={{ fontSize: '13px', color: 'var(--color-dark-navy)' }}>
+                          [{idx + 1}] {chunk.section}
+                          {cited && <span style={{ fontWeight: 600, color: 'var(--color-primary-blue)' }}> · cited</span>}
+                        </strong>
+                        {url && (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: '11px', color: 'var(--color-primary-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <span>Official source</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        {chunk.document_title || chunk.source}
+                        {chunk.authority ? ` · ${chunk.authority}` : ''}
+                        {chunk.retrieved_at ? ` · retrieved ${chunk.retrieved_at}` : ''}
+                        {` · ${chunk.score_type === 'cosine_similarity' ? 'similarity' : 'keyword match'} ${chunk.similarity.toFixed(2)}`}
+                      </div>
+                      <details style={{ marginTop: '6px', fontSize: '12px' }}>
+                        <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)' }}>Show passage</summary>
+                        <div style={{ whiteSpace: 'pre-wrap', marginTop: '6px', color: 'var(--text-primary)' }}>{chunk.text}</div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
-          </div>
+          )}
 
-          {/* Disclaimer Banner in Financial Tint */}
-          <div
-            className="card-financial"
-            style={{
-              padding: '10px 14px',
-              borderRadius: '6px',
-              fontSize: '11px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
+          <div className="card-financial" style={{ padding: '10px 14px', borderRadius: '6px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldAlert size={15} style={{ flexShrink: 0 }} />
             <span>{ragResult.disclaimer}</span>
           </div>
         </div>
       )}
+
+      <RegulatoryMonitorPanel />
     </div>
   );
 };

@@ -311,6 +311,9 @@ export interface ExpansionPlan {
   selectedCountries: string[];
   targetCountryCode: string;
   completedChecklistIds: string[];
+  /** Guided workflow position (1-11) and per-step completion, saved with the plan snapshot. */
+  currentStep?: number;
+  workflowState?: { completed?: string[] };
 }
 
 export interface CompanyRecord {
@@ -350,18 +353,6 @@ export interface DocumentItem {
   fileUrl?: string;
 }
 
-export interface RAGArticle {
-  id: string;
-  countryCode: string;
-  title: string;
-  category: 'Registration' | 'Tax' | 'Immigration' | 'Data Protection' | 'Banking' | 'Licensing';
-  section: string;
-  content: string;
-  sourceName: string;
-  sourceUrl: string;
-  lastVerified: string;
-}
-
 export interface NotificationItem {
   id: string;
   title: string;
@@ -369,6 +360,7 @@ export interface NotificationItem {
   date: string;
   read: boolean;
   type: 'update' | 'warning' | 'info';
+  link?: string;
 }
 
 export interface ScenarioInput {

@@ -20,12 +20,16 @@ class FxRateResponse(BaseModel):
     )
     retrieved_at: str = Field(..., description="ISO 8601 UTC timestamp of retrieval")
     cached: bool = Field(False, description="Whether rates were served from local TTL cache")
+    is_fallback: bool = Field(
+        False,
+        description="True when the live provider failed and built-in reference rates were used instead",
+    )
 
 
 class FxConvertRequest(BaseModel):
     amount: float = Field(..., gt=0, description="Monetary amount to convert")
-    from_currency: str = Field(..., min_length=3, max_length=3, description="Source currency code (e.g. INR)")
-    to_currency: str = Field(..., min_length=3, max_length=3, description="Target currency code (e.g. SGD, AED, EUR)")
+    from_currency: str = Field(..., pattern=r"^[A-Za-z]{3}$", description="Source currency code (e.g. INR)")
+    to_currency: str = Field(..., pattern=r"^[A-Za-z]{3}$", description="Target currency code (e.g. SGD, AED, EUR)")
 
 
 class FxConvertResponse(BaseModel):
@@ -38,3 +42,4 @@ class FxConvertResponse(BaseModel):
     source: str = Field(..., description="Rate provider source")
     disclaimer: str = Field(..., description="Planning disclaimer")
     retrieved_at: str = Field(..., description="ISO 8601 UTC timestamp of conversion calculation")
+    is_fallback: bool = Field(False, description="True if fallback reference rates were used")
