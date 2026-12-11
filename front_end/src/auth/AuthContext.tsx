@@ -11,6 +11,9 @@ interface AuthContextValue {
   signUp: (email: string, password: string) => Promise<string | null>;
   resetPassword: (email: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  /** True after the user returns from a password-reset e-mail; they must set a new password. */
+  recovering: boolean;
+  updatePassword: (password: string) => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -18,6 +21,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!authEnabled);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -27,7 +31,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSession(data.session);
       setReady(true);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') setRecovering(false);
+    });
     return () => {
       alive = false;
       sub.subscription.unsubscribe();
@@ -56,6 +64,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return error ? error.message : null;
   }, []);
 
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) return 'Authentication is not configured.';
+    const { error } = await supabase.auth.updateUser({ password });
+    if (!error) setRecovering(false);
+    return error ? error.message : null;
+  }, []);
+
   const signOut = useCallback(async () => {
     setActiveWorkspaceId(null);
     await supabase?.auth.signOut();
@@ -72,6 +87,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUp,
         resetPassword,
         signOut,
+        recovering,
+        updatePassword,
       }}
     >
       {children}

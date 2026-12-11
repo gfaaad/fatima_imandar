@@ -157,3 +157,25 @@ def test_notifications_are_private(client, db_session):
     assert client.get("/api/v1/notifications", headers=h(BOB)).json() == []
     assert client.post(f"/api/v1/notifications/{n.id}/read", headers=h(BOB)).status_code == 404
     assert client.post(f"/api/v1/notifications/{n.id}/read", headers=h(ALICE)).status_code == 204
+
+
+def test_first_account_receives_legacy_single_user_data(client, db_session):
+    """Data created before sign-in existed (workspace_id NULL) goes to the project's first
+    account automatically; a later account gets none of it."""
+    from app.models.company import Company
+    from app.models.expansion_plan import ExpansionPlan
+    from app.models.platform import Workspace
+
+    assert db_session.query(Workspace).count() == 0
+    legacy = Company(name="Legacy Co", headquarters_country="India", industry="FinTech")
+    db_session.add(legacy)
+    db_session.flush()
+    db_session.add(ExpansionPlan(company_id=legacy.id, title="Legacy plan", target_country_code="SG"))
+    db_session.commit()
+
+    first, second = uuid.uuid4(), uuid.uuid4()
+    plans = client.get("/api/v1/plans", headers=h(first)).json()
+    assert [p["title"] for p in plans] == ["Legacy plan"]
+    assert client.get("/api/v1/plans", headers=h(second)).json() == []
+    db_session.expire_all()
+    assert db_session.query(Company).filter(Company.workspace_id.is_(None)).count() == 0

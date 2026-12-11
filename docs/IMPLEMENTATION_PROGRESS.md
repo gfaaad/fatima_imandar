@@ -7,11 +7,8 @@ Status key: **Done** = implemented and verified by tests or a live call · **Bui
 ## Manual steps still required
 
 1. ~~Apply `0002_platform.sql`~~ **Done** (applied and verified live).
-2. **Enable Supabase Auth:**
-   - Backend `backend/.env`: `SUPABASE_URL=https://<ref>.supabase.co` (and `SUPABASE_JWT_SECRET` only if the project uses HS256).
-   - Frontend `front_end/.env`: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only).
-   - Restart both.
-   - Until then the app runs in labelled single-user development mode.
+2. ~~Enable Supabase Auth~~ **Done** (2026-12-11): `SUPABASE_URL` in `backend/.env`; `VITE_SUPABASE_URL` + publishable key in `front_end/.env`. Tokens are verified with the project's ES256 JWKS. The secret key is not used and must not be stored in the project.
+   - Supabase Dashboard → Authentication → URL Configuration: set **Site URL** to `http://localhost:5173` and add `http://localhost:5173` and `http://127.0.0.1:5173` to **Redirect URLs** (confirmation and password-reset links).
 3. **Claim existing data:** sign up in the app, put your e-mail in `backend/migrations/sql/0003_claim_legacy_data.sql`, then run it in Supabase → SQL Editor → New Query.
    - Until this is done, existing plans have no workspace.
    - Risk assessments, simulations, reports and documents still work for them, but are returned with `persisted: false` and are not stored.

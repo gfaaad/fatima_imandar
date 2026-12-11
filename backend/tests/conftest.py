@@ -9,6 +9,10 @@ import os
 # production-only startup checks.
 os.environ["ENVIRONMENT"] = "test"
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
+# Tests are hermetic: never pick up the developer's real Supabase project from backend/.env.
+# (Auth tests enable it explicitly by patching settings.)
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_JWT_SECRET"] = ""
 
 from typing import Generator
 import pytest

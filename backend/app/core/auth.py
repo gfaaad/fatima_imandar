@@ -144,14 +144,42 @@ def _load_roles(db: Session, user_id: uuid.UUID) -> Dict[uuid.UUID, str]:
 
 
 def _provision_personal_workspace(db: Session, user_id: uuid.UUID, email: Optional[str]) -> None:
-    """First sign-in: create a workspace with the user as Owner."""
-    label = (email or "My").split("@")[0][:60]
+    """First sign-in: create a workspace with the user as Owner.
+
+    If this is the very first workspace in the project, the account is the project's first
+    user, so data created earlier in single-user mode (workspace_id IS NULL) is attached to
+    it. Later sign-ups never receive that data.
+    """
+    first_workspace_in_project = db.scalars(select(Workspace.id).limit(1)).first() is None
+    label = (email or "My").split("@")[0][:60] or "My"
     ws = Workspace(name=f"{label}'s workspace", created_by=user_id)
     db.add(ws)
     db.flush()
     db.add(WorkspaceMember(workspace_id=ws.id, user_id=user_id, role="owner"))
+    claimed = _claim_legacy_data(db, ws.id, user_id) if first_workspace_in_project else 0
     db.commit()
-    logger.info("Provisioned personal workspace %s", ws.id)
+    logger.info("Provisioned personal workspace %s (legacy companies attached: %d)", ws.id, claimed)
+
+
+def _claim_legacy_data(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID) -> int:
+    from sqlalchemy import update
+
+    from app.models.company import Company
+    from app.models.expansion_plan import ExpansionPlan
+    from app.models.platform import AuditEvent
+
+    company_ids = list(db.scalars(select(Company.id).where(Company.workspace_id.is_(None))))
+    if not company_ids:
+        return 0
+    db.execute(update(Company).where(Company.id.in_(company_ids))
+               .values(workspace_id=workspace_id, created_by=user_id).execution_options(synchronize_session=False))
+    # Postgres also cascades this via trigger; doing it explicitly keeps other databases consistent.
+    db.execute(update(ExpansionPlan).where(ExpansionPlan.company_id.in_(company_ids), ExpansionPlan.workspace_id.is_(None))
+               .values(workspace_id=workspace_id).execution_options(synchronize_session=False))
+    db.add(AuditEvent(workspace_id=workspace_id, actor_id=user_id, action="workspace.legacy_data_claimed",
+                      entity_type="workspace", entity_id=str(workspace_id),
+                      changes={"companies": {"from": None, "to": len(company_ids)}}))
+    return len(company_ids)
 
 
 # ----------------------------------------------------------------------------- dependency

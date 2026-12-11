@@ -1,6 +1,7 @@
 import React from 'react';
 import { PlanProvider, usePlan } from './context/PlanContext';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { SetPasswordView } from './components/auth/SetPasswordView';
 import { LoginView } from './components/auth/LoginView';
 import { SystemBanner } from './components/common/SystemBanner';
 import { GlobalNavbar } from './components/navigation/GlobalNavbar';
@@ -76,12 +77,15 @@ const AppContent: React.FC = () => {
 };
 
 const AuthGate: React.FC = () => {
-  const { enabled, ready, session } = useAuth();
+  const { enabled, ready, session, recovering } = useAuth();
   if (!ready) {
     return <div className="auth-shell" aria-busy="true">Loading…</div>;
   }
   if (enabled && !session) {
     return <LoginView />;
+  }
+  if (enabled && recovering) {
+    return <SetPasswordView />;
   }
   // Re-mount the plan state per user so one account's data never leaks into the next.
   return (
