@@ -1,0 +1,57 @@
+.fw-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 28px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ds-rule);
+  font-size: 13.5px;
+}
+
+.fw-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fw-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) auto minmax(140px, 2fr) 56px;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ds-rule);
+}
+
+.fw-row:first-child { padding-top: 0; }
+
+.fw-name .ds-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fw-seg .ds-seg__btn {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.fw-slider {
+  width: 100%;
+  accent-color: var(--ds-accent);
+  cursor: pointer;
+}
+
+.fw-val {
+  text-align: right;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+@media (max-width: 760px) {
+  .fw-row {
+    grid-template-columns: 1fr auto;
+  }
+  .fw-slider { grid-column: 1 / -1; }
+}

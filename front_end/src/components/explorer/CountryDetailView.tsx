@@ -41,29 +41,27 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
 
       {/* Header Banner */}
       <div
-        className="argus-card"
         style={{
-          marginBottom: '20px',
-          background: 'linear-gradient(135deg, #0b132b 0%, #1e293b 100%)',
-          color: '#ffffff',
+          marginBottom: '24px',
+          color: 'var(--ds-ink)',
         }}
       >
         <div className="flex-between">
           <div className="flex-gap-4">
             <span style={{ fontSize: '48px' }}>{country.flag}</span>
             <div>
-              <h1 style={{ fontSize: '28px', fontWeight: 800 }}>{country.name}</h1>
-              <p style={{ fontSize: '13px', color: '#94a3b8' }}>
+              <h1 style={{ fontSize: '24px' }}>{country.name}</h1>
+              <p style={{ fontSize: '13px', color: 'var(--ds-muted)' }}>
                 {country.region} • {country.foreignOwnership}
               </p>
             </div>
           </div>
 
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
-              EXPANSION READINESS
+            <div style={{ fontSize: '12px', color: 'var(--ds-muted)' }}>
+              Expansion readiness
             </div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--color-primary-blue)', fontFamily: 'var(--font-mono)' }}>
+            <div style={{ fontSize: '26px', fontWeight: 600, color: 'var(--ds-ink)' }}>
               {scoreObj.readinessScore} / 100
             </div>
           </div>
@@ -181,7 +179,7 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
             </div>
             <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Startup Ecosystem</div>
-              <strong style={{ fontSize: '18px', color: '#8b5cf6' }}>WORLD CLASS</strong>
+              <strong style={{ fontSize: '18px', color: 'var(--ds-ink)' }}>WORLD CLASS</strong>
             </div>
           </div>
         </div>

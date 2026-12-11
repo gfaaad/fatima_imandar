@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
 import { ApiService, type RegulatoryChangeItem, type RegulatorySourceItem } from '../../services/apiService';
 import { safeHttpUrl } from '../../utils/safe';
+import { Section } from '../ui/primitives';
 
 /** Official sources ARGUS watches for the selected country, and changes detected between fetches. */
 export const RegulatoryMonitorPanel: React.FC = () => {
@@ -20,37 +21,62 @@ export const RegulatoryMonitorPanel: React.FC = () => {
   const myChanges = changes.filter((c) => c.country_code === selectedCountryCode);
 
   return (
-    <div className="argus-card" style={{ marginTop: 20 }}>
-      <h3 style={{ fontSize: 15, fontWeight: 700 }}>Monitored official sources ({selectedCountryCode})</h3>
-      <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
-        Checked hourly when due. The first fetch is stored as a baseline; later content changes are recorded with a diff and
-        notified to workspaces planning for this country.
-      </p>
-      {error && <p style={{ fontSize: 12 }}>{error}</p>}
-      <ul style={{ fontSize: 12, listStyle: 'none', padding: 0 }}>
-        {mine.map((s) => {
-          const url = safeHttpUrl(s.url);
-          return (
-            <li key={s.id} style={{ padding: '4px 0', borderTop: '1px solid var(--border-color)' }}>
-              {url ? <a href={url} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title} · {s.authority} ·{' '}
-              <span style={{ color: 'var(--text-muted)' }}>
-                {s.last_checked_at ? `checked ${new Date(s.last_checked_at).toLocaleDateString()} (${s.last_status})` : 'not yet checked'}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <h4 style={{ fontSize: 13, fontWeight: 700, marginTop: 12 }}>Detected changes</h4>
-      {myChanges.length === 0 ? (
-        <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>No changes detected since the baselines were taken.</p>
-      ) : (
-        myChanges.map((c) => (
-          <div key={c.id} style={{ fontSize: 12, padding: '6px 0', borderTop: '1px solid var(--border-color)' }}>
-            <strong>{c.source_title}</strong> · {new Date(c.detected_at).toLocaleString()} · +{c.added_lines}/−{c.removed_lines} lines
-            {c.ai_summary && <p style={{ margin: '4px 0' }}>{c.ai_summary} <em>(AI summary, {c.ai_model}; verify against the source)</em></p>}
-          </div>
-        ))
+    <Section
+      id="rg-monitor"
+      title="Monitored sources"
+      info="Checked hourly when due. The first fetch is stored as a baseline; later content changes are recorded with a diff and notified to workspaces planning for this country."
+    >
+      {error && <p className="ds-note">{error}</p>}
+      {mine.length > 0 && (
+        <div className="ds-table-wrap">
+          <table className="ds-table">
+            <tbody>
+              {mine.map((s) => {
+                const url = safeHttpUrl(s.url);
+                return (
+                  <tr key={s.id}>
+                    <td>
+                      {url ? (
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="ds-row-label">
+                          {s.title}
+                        </a>
+                      ) : (
+                        <span className="ds-row-label">{s.title}</span>
+                      )}
+                    </td>
+                    <td className="ds-muted">{s.authority}</td>
+                    <td className="ds-faint" style={{ textAlign: 'right' }}>
+                      {s.last_checked_at ? `Checked ${new Date(s.last_checked_at).toLocaleDateString()} · ${s.last_status}` : 'Not yet checked'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+      <h3 className="ds-subhead">Detected changes</h3>
+      {myChanges.length === 0 ? (
+        <p className="ds-muted" style={{ fontSize: 13, margin: 0 }}>No changes since the baselines were taken.</p>
+      ) : (
+        <dl className="ds-defs">
+          {myChanges.map((c) => (
+            <div key={c.id}>
+              <dt>
+                {c.source_title}{' '}
+                <span className="ds-faint">
+                  {new Date(c.detected_at).toLocaleString()} · +{c.added_lines} / −{c.removed_lines} lines
+                </span>
+              </dt>
+              {c.ai_summary && (
+                <dd>
+                  {c.ai_summary} <em>(AI summary, {c.ai_model}; verify against the source)</em>
+                </dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      )}
+    </Section>
   );
 };

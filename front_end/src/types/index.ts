@@ -102,6 +102,12 @@ export interface StartupProfile {
   homeCurrency: CurrencyCode;
   timeline: string; // e.g. "3-6 months"
   hasPhysicalProducts: boolean;
+  /** Company website, stored normalised with an http(s) scheme. */
+  website?: string;
+  /** Planned monthly operating spend in the home currency (optional). */
+  monthlyOperatingBudgetHomeCurrency?: number;
+  /** Free-text financial constraints, e.g. funding conditions (optional). */
+  financialConstraints?: string;
 }
 
 export type FactorPriority = 'High' | 'Medium' | 'Low';
@@ -313,7 +319,15 @@ export interface ExpansionPlan {
   completedChecklistIds: string[];
   /** Guided workflow position (1-11) and per-step completion, saved with the plan snapshot. */
   currentStep?: number;
-  workflowState?: { completed?: string[] };
+  /** `onboarding` holds the expansion form's position (1-5) and when it was
+   * submitted. `completed`, `reviewed` and `runs` are legacy keys from the
+   * earlier 11-step workflow; they are kept as saved but no longer read. */
+  workflowState?: {
+    onboarding?: { step?: number; completedAt?: string };
+    completed?: string[];
+    reviewed?: Record<string, string>;
+    runs?: Record<string, string>;
+  };
 }
 
 export interface CompanyRecord {

@@ -98,3 +98,87 @@ def test_snapshot_persists_workflow_position(client):
     assert plan["current_step"] == 4
     assert plan["workflow_state"]["completed"] == ["profile", "documents", "countries"]
     assert client.put(f"/api/v1/plans/{plan_id}/snapshot", json=_snapshot(current_step=12)).status_code == 422
+
+
+def test_plan_progress_counts_saved_work(client, db_session):
+    """Workflow completion is derived from saved artifacts, never from clicks."""
+    from app.models.expansion_plan import ExpansionPlan
+    from app.models.platform import RiskAssessment, SimulationRun, Workspace
+
+    plan_id = str(uuid.uuid4())
+    assert client.put(f"/api/v1/plans/{plan_id}/snapshot", json=_snapshot()).status_code == 201
+
+    body = client.get(f"/api/v1/plans/{plan_id}/progress").json()
+    assert body["workforce_roles"] == 2
+    assert body["simulation_runs"] == 0 and body["risk_assessments"] == 0 and body["reports"] == 0
+    assert body["documents_uploaded"] == 0 and body["last_activity_at"] is None
+
+    # Simulations and risk assessments are persisted only for workspace plans.
+    ws = Workspace(name="Progress test")
+    db_session.add(ws)
+    db_session.flush()
+    plan = db_session.get(ExpansionPlan, uuid.UUID(plan_id))
+    plan.workspace_id = ws.id
+    db_session.add_all([
+        SimulationRun(workspace_id=ws.id, plan_id=plan.id, country_code="SG", seed=1, iterations=1000,
+                      assumptions={}, results={}),
+        RiskAssessment(workspace_id=ws.id, plan_id=plan.id, country_code="SG", method_version="t", results={}),
+    ])
+    db_session.commit()
+
+    after = client.get(f"/api/v1/plans/{plan_id}/progress").json()
+    assert after["simulation_runs"] == 1
+    assert after["risk_assessments"] == 1
+    assert after["reports"] == 0
+    assert after["last_activity_at"] is not None
+
+
+def test_plan_progress_unknown_plan_is_404(client):
+    assert client.get(f"/api/v1/plans/{uuid.uuid4()}/progress").status_code == 404
+
+
+def test_snapshot_stores_expansion_form_inputs(client):
+    """The expansion form saves company details, its position and optional budget fields."""
+    plan_id = str(uuid.uuid4())
+    body = _snapshot(
+        company={
+            "name": "Acme Labs", "headquarters_country": "India", "industry": "FinTech",
+            "business_model": "B2B", "annual_revenue_usd": 450000, "employee_count": 24,
+            "website": "https://acme.example",
+        },
+        profile_data={
+            "selectedCountries": ["SG", "AE"],
+            "monthlyOperatingBudgetHomeCurrency": 900000,
+            "financialConstraints": "Second tranche after month 6",
+        },
+        workflow_state={"onboarding": {"step": 3}},
+    )
+    saved = client.put(f"/api/v1/plans/{plan_id}/snapshot", json=body).json()["plan"]
+    assert saved["workflow_state"]["onboarding"] == {"step": 3}
+    assert saved["profile_data"]["monthlyOperatingBudgetHomeCurrency"] == 900000
+    assert saved["profile_data"]["financialConstraints"] == "Second tranche after month 6"
+    company = client.get(f"/api/v1/companies/{saved['company_id']}").json()
+    assert company["website"] == "https://acme.example"
+    assert company["business_model"] == "B2B"
+    assert company["employee_count"] == 24
+    assert float(company["annual_revenue_usd"]) == 450000
+
+    # Submitting the form records completion; resuming later keeps it.
+    done = _snapshot(workflow_state={"onboarding": {"step": 5, "completedAt": "2026-12-11T10:00:00Z"}})
+    reloaded = client.put(f"/api/v1/plans/{plan_id}/snapshot", json=done).json()["plan"]
+    assert reloaded["workflow_state"]["onboarding"]["completedAt"] == "2026-12-11T10:00:00Z"
+
+
+def test_snapshot_rejects_a_website_without_scheme(client):
+    body = _snapshot(company={"name": "Acme", "headquarters_country": "India", "industry": "FinTech",
+                              "website": "acme.example"})
+    r = client.put(f"/api/v1/plans/{uuid.uuid4()}/snapshot", json=body)
+    assert r.status_code == 422
+
+
+def test_snapshot_keeps_role_details(client):
+    plan_id = str(uuid.uuid4())
+    body = _snapshot(workforce=[{"role_category": "Sales", "headcount": 2, "currency": "USD",
+                                 "details": {"languageRequirement": "Arabic", "qualification": "MBA"}}])
+    saved = client.put(f"/api/v1/plans/{plan_id}/snapshot", json=body).json()["plan"]
+    assert saved["workforce"][0]["details"] == {"languageRequirement": "Arabic", "qualification": "MBA"}

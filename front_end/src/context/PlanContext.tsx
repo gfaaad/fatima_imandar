@@ -9,7 +9,7 @@ import type {
 import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
 import { ApiService, ApiError, isPersistedId, newPlanId } from '../services/apiService';
 import { CurrencyService } from '../services/currencyService';
-import { WORKFLOW_STEPS } from '../data/workflowSteps';
+import { onboardingStatus } from '../workflow/onboarding';
 
 interface PlanContextType {
   activePlan: ExpansionPlan;
@@ -201,9 +201,8 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const loaded = await ApiService.getPlan(planId);
       adoptPlan(loaded);
-      // Resume the guided workflow where it was left.
-      const step = loaded.currentStep ? WORKFLOW_STEPS[loaded.currentStep - 1] : undefined;
-      if (step) setActiveView(step.view);
+      // An unfinished plan reopens its expansion form (at the saved step); a submitted one opens the analysis.
+      setActiveView(onboardingStatus(loaded, true).completed ? 'overview' : 'onboarding');
     } catch (err) {
       setApiError(`Failed to load plan details: ${errorMessage(err)}`);
     } finally {

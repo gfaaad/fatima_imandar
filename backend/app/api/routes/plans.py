@@ -22,6 +22,7 @@ from app.schemas.workforce import (
 )
 from app.services.plan_service import PlanService
 from app.schemas.plan_snapshot import PlanSnapshot, PlanSnapshotResponse
+from app.schemas.plan_progress import PlanProgressResponse
 from app.services.workforce_service import WorkforceService
 
 router = APIRouter(prefix="/plans", tags=["Expansion Plans"])
@@ -135,6 +136,47 @@ def delete_plan(
                  {"title": {"from": plan.title, "to": None}}, getattr(request.state, "request_id", None))
     PlanService.delete(db=db, plan=plan)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{plan_id}/progress",
+    response_model=PlanProgressResponse,
+    summary="Saved work for the guided workflow",
+    description=(
+        "Counts the artifacts saved against this plan (workforce roles, uploaded and "
+        "reviewed documents, risk assessments, simulation runs, generated reports). "
+        "The frontend derives workflow step completion from these counts."
+    ),
+)
+def get_plan_progress(
+    plan_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+) -> PlanProgressResponse:
+    from sqlalchemy import func, select
+    from app.models.platform import Report, RiskAssessment, SimulationRun, UploadedDocument
+    from app.models.workforce import WorkforceRequirement
+
+    plan_for(db, principal, plan_id, "viewer")
+
+    def count(model, *extra):
+        return db.scalar(select(func.count()).select_from(model).where(model.plan_id == plan_id, *extra)) or 0
+
+    def latest(model):
+        return db.scalar(select(func.max(model.created_at)).where(model.plan_id == plan_id))
+
+    stamps = [t for t in (latest(UploadedDocument), latest(RiskAssessment),
+                          latest(SimulationRun), latest(Report)) if t is not None]
+    return PlanProgressResponse(
+        plan_id=str(plan_id),
+        workforce_roles=count(WorkforceRequirement),
+        documents_uploaded=count(UploadedDocument),
+        documents_reviewed=count(UploadedDocument, UploadedDocument.reviewed_at.is_not(None)),
+        risk_assessments=count(RiskAssessment),
+        simulation_runs=count(SimulationRun),
+        reports=count(Report),
+        last_activity_at=max(stamps) if stamps else None,
+    )
 
 
 # ------------------------------------------------------------------------------

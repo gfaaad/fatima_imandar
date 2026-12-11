@@ -3,6 +3,7 @@ import { usePlan } from '../../context/PlanContext';
 import { ApiService, type RiskAssessmentResponse } from '../../services/apiService';
 import { safeHttpUrl } from '../../utils/safe';
 import { ErrorNote, PlanRequired } from '../common/PlanRequired';
+import { PageHeader, Section, Metric, InfoTip } from '../ui/primitives';
 
 const BASIS_LABEL: Record<string, string> = {
   measured: 'Measured',
@@ -10,8 +11,14 @@ const BASIS_LABEL: Record<string, string> = {
   unavailable: 'Data unavailable',
 };
 
-const bandClass = (band: string | null) =>
-  band === 'high' || band === 'severe' ? 'score-low' : band === 'moderate' ? 'score-medium' : 'score-high';
+const BASIS_SRC: Record<string, string> = {
+  measured: 'ds-src--dataset',
+  rule_based: 'ds-src--model',
+  unavailable: '',
+};
+
+const bandTone = (band: string | null) =>
+  band === 'high' || band === 'severe' ? 'ds-neg' : band === 'moderate' ? 'ds-warn' : band ? 'ds-pos' : 'ds-faint';
 
 export const RiskView: React.FC = () => {
   const { selectedCountryCode } = usePlan();
@@ -33,56 +40,92 @@ export const RiskView: React.FC = () => {
 
   return (
     <div>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>Risk assessment</h1>
-        <p style={{ fontSize: 14, color: 'var(--text-muted)' }}>
-          Eight categories for <strong>{selectedCountryCode}</strong>. Governance, macro and currency risks are measured from
-          World Bank and ECB data; labour and execution risks are rule-based from your plan inputs. Each card says which.
-        </p>
-      </div>
+      <PageHeader
+        title={`Risk assessment — ${selectedCountryCode}`}
+        subtitle={
+          <>
+            Eight risk categories scored 0 (lowest) to 100.
+            <InfoTip label="Method">
+              <p>
+                Governance, macro and currency risks are measured from World Bank and ECB data. Labour and execution
+                risks are rule-based from your plan inputs. Each row shows which basis applies.
+              </p>
+            </InfoTip>
+          </>
+        }
+      />
       <PlanRequired>
         {(planId) => (
           <>
-            <button className="btn-primary" onClick={() => run(planId)} disabled={busy} style={{ marginBottom: 16 }}>
-              {busy ? 'Assessing…' : result ? 'Re-run assessment' : 'Run risk assessment'}
-            </button>
+            <div className="ds-actions" style={{ marginBottom: 20 }}>
+              <button className="btn-primary" onClick={() => run(planId)} disabled={busy}>
+                {busy ? 'Assessing…' : result ? 'Re-run assessment' : 'Run risk assessment'}
+              </button>
+            </div>
             <ErrorNote error={error} />
             {result && (
               <>
-                <div className="argus-card" style={{ marginBottom: 16 }}>
-                  <div className="flex-between">
-                    <div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Overall risk (0 = lowest)</div>
-                      <div style={{ fontSize: 28, fontWeight: 800 }}>{result.overall_score ?? '—'}</div>
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'right' }}>
-                      {result.measured_categories} measured · {result.rule_based_categories} rule-based<br />
-                      Method {result.method_version} · {result.persisted ? 'saved to plan history' : 'not stored (no workspace)'}
-                    </div>
+                <div className="ds-metrics">
+                  <Metric label="Overall risk" value={result.overall_score ?? '—'} sub="0 = lowest" tone="gold" />
+                  <Metric label="Measured categories" value={result.measured_categories} />
+                  <Metric label="Rule-based categories" value={result.rule_based_categories} />
+                  <Metric
+                    label="Method"
+                    value={result.method_version}
+                    size="sm"
+                    sub={result.persisted ? 'Saved to plan history' : 'Not stored (no workspace)'}
+                  />
+                </div>
+                <Section title="Categories">
+                  <div className="ds-table-wrap">
+                    <table className="ds-table">
+                      <thead>
+                        <tr>
+                          <th>Category</th>
+                          <th>Basis</th>
+                          <th className="ds-num">Score</th>
+                          <th>Band</th>
+                          <th>Explanation and evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {result.categories.map((c) => (
+                          <tr key={c.id}>
+                            <td className="ds-row-label">{c.label}</td>
+                            <td>
+                              <span className={`ds-src ${BASIS_SRC[c.basis] ?? ''}`}>{BASIS_LABEL[c.basis] ?? c.basis}</span>
+                            </td>
+                            <td className="ds-num ds-strong">{c.score ?? '—'}</td>
+                            <td className={bandTone(c.band)}>{c.band ?? '—'}</td>
+                            <td>
+                              {c.explanation}
+                              {c.evidence
+                                .filter((e) => e.value != null)
+                                .map((e, i) => {
+                                  const url = e.source_url ? safeHttpUrl(e.source_url) : null;
+                                  return (
+                                    <span key={i} className="ds-row-meta">
+                                      {e.indicator}: {typeof e.value === 'number' ? e.value.toFixed(2) : e.value}
+                                      {e.period ? ` (${e.period})` : ''}
+                                      {e.status ? ` · ${e.status}` : ''}
+                                      {url && (
+                                        <>
+                                          {' · '}
+                                          <a href={url} target="_blank" rel="noopener noreferrer">
+                                            {e.source ?? 'source'}
+                                          </a>
+                                        </>
+                                      )}
+                                    </span>
+                                  );
+                                })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-                <div className="grid-3">
-                  {result.categories.map((c) => (
-                    <div key={c.id} className="argus-card">
-                      <div className="flex-between" style={{ marginBottom: 8 }}>
-                        <span className="tag-chip">{BASIS_LABEL[c.basis] ?? c.basis}</span>
-                        {c.score != null && <span className={`score-badge ${bandClass(c.band)}`}>{c.score} · {c.band}</span>}
-                      </div>
-                      <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{c.label}</h3>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{c.explanation}</p>
-                      {c.evidence.filter((e) => e.value != null).map((e, i) => {
-                        const url = e.source_url ? safeHttpUrl(e.source_url) : null;
-                        return (
-                          <div key={i} style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
-                            {e.indicator}: {typeof e.value === 'number' ? e.value.toFixed(2) : e.value}
-                            {e.period ? ` (${e.period})` : ''}{e.status ? ` · ${e.status}` : ''}
-                            {url && <> · <a href={url} target="_blank" rel="noopener noreferrer">{e.source ?? 'source'}</a></>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
+                </Section>
               </>
             )}
           </>

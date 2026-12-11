@@ -18,7 +18,8 @@ import type { LucideIcon } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import type { CurrencyCode } from '../../types';
 import { COUNTRIES_DATA, SUPPORTED_CURRENCIES } from '../../data/countriesData';
-import { WORKFLOW_STEPS } from '../../data/workflowSteps';
+import { FORM_STEPS, FORM_STEP_COUNT, onboardingStatus } from '../../workflow/onboarding';
+import { isPersistedId } from '../../services/apiService';
 import { UserMenu } from './UserMenu';
 
 type MenuId = 'analysis' | 'pages' | 'search';
@@ -51,7 +52,7 @@ const PLAN_LINKS: Destination[] = [
 ];
 
 const PAGE_LINKS: Destination[] = [
-  { label: 'Company profile', view: 'onboarding' },
+  { label: 'Expansion inputs', view: 'onboarding' },
   { label: 'Saved plans', action: 'savedPlans' },
   { label: 'Factor weights', view: 'factors' },
   { label: 'Tax & finance', view: 'tax' },
@@ -245,9 +246,10 @@ export const GlobalNavbar: React.FC = () => {
   const analysisActive = [...ANALYSIS_MODULES, ...PLAN_LINKS].some(isActive);
   const pagesActive = PAGE_LINKS.some(isActive);
 
-  // Featured card: the user's real active plan.
-  const completed = activePlan.workflowState?.completed ?? [];
-  const resumeStep = WORKFLOW_STEPS[(activePlan.currentStep ?? 1) - 1] ?? WORKFLOW_STEPS[0];
+  // Featured card: the user's real active plan and where its expansion form stands.
+  const form = onboardingStatus(activePlan, isPersistedId(activePlan.id));
+  const doneCount = form.completedSteps;
+  const formCta = form.completed ? 'Edit expansion inputs' : `Continue: ${FORM_STEPS[form.step - 1].label}`;
   const targetName = COUNTRIES_DATA[activePlan.targetCountryCode]?.name ?? activePlan.targetCountryCode;
 
   const results = useMemo(() => {
@@ -327,14 +329,14 @@ export const GlobalNavbar: React.FC = () => {
                         <div className="anav-eyebrow anav-eyebrow--light">Your active plan</div>
                         <div className="anav-feature-title">{activePlan.name || 'Untitled plan'}</div>
                         <div className="anav-feature-meta">
-                          Target: {targetName} · {completed.length} of {WORKFLOW_STEPS.length} steps done
+                          Target: {targetName} · {form.completed ? 'inputs complete' : `${doneCount} of ${FORM_STEP_COUNT} input steps done`}
                         </div>
-                        <div className="anav-progress" role="progressbar" aria-label="Workflow progress"
-                          aria-valuemin={0} aria-valuemax={WORKFLOW_STEPS.length} aria-valuenow={completed.length}>
-                          <span style={{ width: `${(completed.length / WORKFLOW_STEPS.length) * 100}%` }} />
+                        <div className="anav-progress" role="progressbar" aria-label="Expansion inputs progress"
+                          aria-valuemin={0} aria-valuemax={FORM_STEP_COUNT} aria-valuenow={doneCount}>
+                          <span style={{ width: `${(doneCount / FORM_STEP_COUNT) * 100}%` }} />
                         </div>
-                        <button type="button" className="anav-feature-cta" onClick={() => go({ label: resumeStep.label, view: resumeStep.view })}>
-                          Resume: {resumeStep.label} <ArrowRight size={14} aria-hidden />
+                        <button type="button" className="anav-feature-cta" onClick={() => go({ label: 'Expansion inputs', view: 'onboarding' })}>
+                          {formCta} <ArrowRight size={14} aria-hidden />
                         </button>
                       </div>
                     </div>

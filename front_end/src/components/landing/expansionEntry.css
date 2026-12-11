@@ -1,0 +1,112 @@
+/* Homepage entry into the expansion form. */
+
+.xe {
+  background: #fff;
+  padding: 72px 24px;
+  border-top: 1px solid #edf0f4;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.xe__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'text actions'
+    'steps steps';
+  align-items: end;
+  gap: 32px 48px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.xe__text { grid-area: text; }
+.xe__actions { grid-area: actions; display: flex; align-items: center; gap: 20px; }
+.xe__steps { grid-area: steps; }
+
+.xe__eyebrow {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #1d4e89;
+}
+
+.xe__title {
+  margin: 0 0 10px;
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 400;
+  line-height: 1.2;
+  color: #14243a;
+}
+
+.xe__sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #6b7a8c;
+}
+
+.xe__sub strong { color: #14243a; font-weight: 600; }
+
+.xe__steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xe__bar {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: #e6ebf1;
+}
+
+.xe__steps li.is-done .xe__bar { background: #1d4e89; }
+
+.xe__label {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #6b7a8c;
+}
+
+.xe__steps li.is-done .xe__label { color: #14243a; }
+.xe__opt { color: #9aa6b5; }
+
+.xe__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  font-size: 14.5px;
+}
+
+.xe__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #1d4e89;
+  cursor: pointer;
+}
+
+.xe__link:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .xe { padding: 48px 16px; }
+  .xe__inner {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'text' 'steps' 'actions';
+    gap: 24px;
+  }
+  .xe__steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .xe__label { font-size: 11.5px; }
+  .xe__actions { flex-direction: column; align-items: stretch; }
+  .xe__cta { justify-content: center; }
+}

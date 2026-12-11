@@ -16,7 +16,7 @@ vi.mock('../../context/PlanContext', () => ({
     ...plan,
     activeView: 'overview',
     currency: 'USD',
-    activePlan: { name: 'Acme → Germany', targetCountryCode: 'DE', currentStep: 3, workflowState: { completed: ['profile', 'documents'] } },
+    activePlan: { id: 'local-plan', name: 'Acme → Germany', targetCountryCode: 'DE', workflowState: { onboarding: { step: 3 } } },
   }),
 }));
 vi.mock('./UserMenu', () => ({ UserMenu: () => null }));
@@ -25,6 +25,7 @@ describe('GlobalNavbar', () => {
   beforeEach(() => Object.values(plan).forEach((f) => f.mockClear()));
 
   it('opens the Analysis mega-menu with three columns and the real active plan', async () => {
+    // The card reflects where the plan's expansion form stands.
     render(<GlobalNavbar />);
     const trigger = screen.getByRole('button', { name: /^analysis/i });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -33,9 +34,9 @@ describe('GlobalNavbar', () => {
     expect(screen.getByText(/analysis modules/i)).toBeInTheDocument();
     expect(screen.getByText(/plan & decide/i)).toBeInTheDocument();
     expect(screen.getByText('Acme → Germany')).toBeInTheDocument();
-    expect(screen.getByText(/2 of 11 steps done/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /resume: compare countries/i }));
-    expect(plan.setActiveView).toHaveBeenCalledWith('comparison');
+    expect(screen.getByText(/2 of 5 input steps done/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /continue: target markets/i }));
+    expect(plan.setActiveView).toHaveBeenCalledWith('onboarding');
   });
 
   it('closes on Escape and returns focus to the trigger', async () => {
@@ -59,7 +60,7 @@ describe('GlobalNavbar', () => {
     render(<GlobalNavbar />);
     screen.getByRole('button', { name: /^pages/i }).focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('button', { name: 'Company profile' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Expansion inputs' })).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('button', { name: 'Saved plans' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');

@@ -9,15 +9,9 @@ import {
 } from '../../services/apiService';
 import { COUNTRIES_DATA } from '../../data/countriesData';
 import { safeHttpUrl } from '../../utils/safe';
-import {
-  Search,
-  ShieldAlert,
-  ExternalLink,
-  Sparkles,
-  BookOpen,
-  ShieldCheck,
-  AlertCircle,
-} from 'lucide-react';
+import { Search, ShieldAlert, ExternalLink, AlertCircle } from 'lucide-react';
+import { CountrySwitch, PageHeader, Section } from '../ui/primitives';
+import './regulations.css';
 
 const MODE_LABEL: Record<RegulatoryQueryResponse['mode'], string> = {
   retrieval_augmented: 'AI answer grounded in cited passages',
@@ -74,331 +68,184 @@ export const RegulationsView: React.FC = () => {
     }
   };
 
+  const switchCountry = (code: string) => {
+    setSelectedCountryCode(code);
+    setRagResult(null);
+    setQueryError(null);
+  };
+
+  const indexStatus =
+    coverage === null && !coverageError
+      ? 'Checking index…'
+      : coverageError
+        ? `Regulatory service unreachable: ${coverageError}`
+        : isRagAvailable
+          ? `${countryCoverage?.indexed_chunks ?? 0} indexed passages from ${countryCoverage?.source_documents ?? 0} source document(s)`
+          : `No official documents for ${country.name} are indexed yet`;
+
   return (
     <div>
-      {/* Page Header & Country Switcher */}
-      <div className="flex-between" style={{ marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-primary-blue)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-            STATUTORY GROUNDED INTELLIGENCE
-          </div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-navy)', marginTop: '2px' }}>
-            REGULATORY INTELLIGENCE ({country.name.toUpperCase()})
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Statutory legal and tax intelligence grounded in curated official government sources.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '6px' }}>
-          {['SG', 'AE', 'DE'].map((code) => {
-            const c = COUNTRIES_DATA[code];
-            const isSelected = selectedCountryCode === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                style={{
-                  padding: '7px 14px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: isSelected ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                  backgroundColor: isSelected ? 'var(--color-primary-blue)' : '#FFFFFF',
-                  color: isSelected ? '#FFFFFF' : 'var(--text-primary)',
-                  fontWeight: isSelected ? 800 : 500,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  transition: 'all 0.15s ease',
-                  boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
-                }}
-                onClick={() => {
-                  setSelectedCountryCode(code);
-                  setRagResult(null);
-                  setQueryError(null);
-                }}
-              >
-                <span>{c.flag}</span>
-                <span>{c.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* RAG Availability Status Strip */}
-      <div
-        className="argus-card"
-        style={{
-          marginBottom: '20px',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: isRagAvailable ? 'rgba(0, 62, 143, 0.05)' : '#F8FAFC',
-          border: isRagAvailable ? '1px solid rgba(0, 62, 143, 0.25)' : '1px solid var(--border-color)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              backgroundColor: isRagAvailable ? '#003E8F' : '#718096',
-              boxShadow: isRagAvailable ? '0 0 8px rgba(0, 62, 143, 0.5)' : 'none',
-            }}
+      <PageHeader
+        title={`Regulations — ${country.name}`}
+        subtitle={
+          <span className={isRagAvailable ? undefined : 'ds-warn'}>
+            {indexStatus}
+          </span>
+        }
+        actions={
+          <CountrySwitch
+            label="Jurisdiction"
+            value={selectedCountryCode}
+            onChange={switchCountry}
+            options={['SG', 'AE', 'DE'].map((code) => ({ code, label: COUNTRIES_DATA[code].name, flag: COUNTRIES_DATA[code].flag }))}
           />
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: isRagAvailable ? '#003E8F' : '#718096', textTransform: 'uppercase' }}>
-              {coverage === null && !coverageError
-                ? `${country.name.toUpperCase()} — CHECKING INDEX…`
-                : isRagAvailable
-                  ? `${country.name.toUpperCase()} — INDEXED SOURCES AVAILABLE`
-                  : `${country.name.toUpperCase()} — NO INDEXED SOURCES`}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '1px' }}>
-              {coverageError
-                ? `Regulatory service unreachable: ${coverageError}`
-                : isRagAvailable
-                  ? `${countryCoverage?.indexed_chunks ?? 0} indexed passages from ${countryCoverage?.source_documents ?? 0} source document(s). Answers cite the passages they use.`
-                  : `No official documents for ${country.name} have been indexed yet. Questions cannot be answered until they are.`}
-            </div>
-          </div>
-        </div>
+        }
+      />
 
-        {isRagAvailable && (
-          <span
-            className="tag-chip"
-            style={{
-              fontSize: '11px',
-              backgroundColor: 'var(--color-light-blue)',
-              color: 'var(--color-primary-blue)',
-              borderColor: 'rgba(0, 62, 143, 0.2)',
-              fontWeight: 700,
+      {isRagAvailable ? (
+        <section className="ds-section" aria-label="Ask a regulatory question">
+          <form
+            className="rg-ask"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearch(userQuery);
             }}
           >
-            <ShieldCheck size={13} /> {country.officialSources.length} Reference links
-          </span>
-        )}
-      </div>
-
-      {/* Knowledge Sources Grid */}
-      {isRagAvailable && (
-        <div className="grid-4" style={{ gap: '12px', marginBottom: '24px' }}>
-          {country.officialSources.map((s, idx) => (
-            <div
-              key={idx}
-              style={{
-                padding: '12px 14px',
-                borderRadius: '8px',
-                backgroundColor: '#FFFFFF',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              <div className="flex-between">
-                <span
-                  className="tag-chip"
-                  style={{
-                    fontSize: '10px',
-                    backgroundColor: 'var(--color-light-blue)',
-                    color: 'var(--color-primary-blue)',
-                    borderColor: 'rgba(0, 62, 143, 0.2)',
-                  }}
-                >
-                  {s.type}
-                </span>
-                <a
-                  href={safeHttpUrl(s.url) ?? undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'var(--color-primary-blue)', display: 'inline-flex', alignItems: 'center', gap: '2px', fontSize: '11px' }}
-                >
-                  <ExternalLink size={12} />
-                </a>
-              </div>
-              <strong style={{ fontSize: '13px', color: 'var(--color-dark-navy)', display: 'block', marginTop: '6px' }}>
-                {s.name}
-              </strong>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* RAG Search Engine Query Box */}
-      {isRagAvailable ? (
-        <div className="argus-card" style={{ marginBottom: '24px', padding: '24px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-primary-blue)', textTransform: 'uppercase', marginBottom: '8px' }}>
-            GROUNDED REGULATORY SEARCH
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
-            <div className="search-input-wrapper" style={{ flex: 1, minWidth: '280px' }}>
-              <Search className="search-icon" />
-              <input
-                type="text"
-                className="search-input"
-                style={{ padding: '12px 14px 12px 38px', fontSize: '13px' }}
-                placeholder={`Ask any regulatory question about ${country.name} (e.g. visa quotas, director rules, corporate tax)...`}
-                value={userQuery}
-                onChange={(e) => setUserQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch(userQuery)}
-              />
-            </div>
-
-            <button type="button" className="btn-primary" disabled={isQuerying} onClick={() => handleSearch(userQuery)}>
-              <Sparkles size={15} /> {isQuerying ? 'Searching…' : 'Ask'}
+            <Search size={16} aria-hidden className="rg-ask__icon" />
+            <input
+              type="text"
+              aria-label={`Regulatory question about ${country.name}`}
+              placeholder={`Ask about ${country.name}: visa quotas, director rules, corporate tax…`}
+              value={userQuery}
+              onChange={(e) => setUserQuery(e.target.value)}
+            />
+            <button type="submit" className="btn-primary btn-sm" disabled={isQuerying}>
+              {isQuerying ? 'Searching…' : 'Ask'}
             </button>
+          </form>
+          <div className="rg-suggest" aria-label="Suggested questions">
+            {sampleQueries.map((sq) => (
+              <button
+                key={sq}
+                type="button"
+                className="ds-link"
+                onClick={() => {
+                  setUserQuery(sq);
+                  handleSearch(sq);
+                }}
+              >
+                {sq}
+              </button>
+            ))}
           </div>
-
-          {/* Sample Prompts */}
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            <span style={{ fontWeight: 700, marginRight: '8px', color: 'var(--text-primary)' }}>Quick Questions:</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
-              {sampleQueries.map((sq, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  style={{ fontSize: '11px', padding: '5px 10px', backgroundColor: '#FFFFFF' }}
-                  onClick={() => {
-                    setUserQuery(sq);
-                    handleSearch(sq);
-                  }}
-                >
-                  {sq}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        </section>
       ) : (
-        <div
-          className="argus-card"
-          style={{
-            padding: '36px',
-            textAlign: 'center',
-            backgroundColor: '#FFFFFF',
-            marginBottom: '24px',
-          }}
-        >
-          <AlertCircle size={32} color="#718096" style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-dark-navy)' }}>No indexed sources for {country.name}</h3>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '480px', margin: '6px auto 0' }}>
-            Official documents for this jurisdiction have not been ingested yet. The reference links above point to the
-            competent authorities.
+        <p className="ds-note" role="status">
+          <AlertCircle size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            Questions about {country.name} cannot be answered until its official documents are ingested. The authorities
+            below are the competent sources.
             {coverage && coverage.some((c) => c.available) &&
               ` Indexed jurisdictions: ${coverage.filter((c) => c.available).map((c) => c.country_name).join(', ')}.`}
-          </p>
-        </div>
+          </span>
+        </p>
       )}
 
       {queryError && (
-        <div className="argus-card" role="alert" style={{ marginBottom: '24px', borderLeft: '3px solid #B42318', fontSize: '13px' }}>
-          <strong>The question could not be answered.</strong> {queryError}
-        </div>
+        <p className="ds-note ds-note--error" role="alert">
+          <AlertCircle size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            The question could not be answered. {queryError}
+          </span>
+        </p>
       )}
 
       {ragResult && (
-        <div
-          className="argus-card"
-          style={{ marginBottom: '24px', borderTop: '3px solid var(--color-primary-blue)', backgroundColor: '#FFFFFF' }}
-        >
-          <div className="flex-between" style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
-            <div className="flex-gap-2">
-              <BookOpen size={18} color="var(--color-primary-blue)" />
-              <strong style={{ fontSize: '14px', color: 'var(--color-dark-navy)' }}>{MODE_LABEL[ragResult.mode]}</strong>
-            </div>
-            <span className="tag-chip" style={{ fontSize: '11px', fontWeight: 700 }}>
+        <Section
+          id="rg-answer"
+          title={MODE_LABEL[ragResult.mode]}
+          actions={
+            <span className="ds-faint">
               {ragResult.chunks.length} passage{ragResult.chunks.length === 1 ? '' : 's'}
               {ragResult.model ? ` · ${ragResult.model}` : ''}
             </span>
-          </div>
-
+          }
+        >
           {ragResult.notice && (
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <p className="ds-note">
+              <AlertCircle size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
               <span>{ragResult.notice}</span>
-            </div>
+            </p>
           )}
-
-          <div
-            style={{
-              fontSize: '14px',
-              color: 'var(--text-primary)',
-              lineHeight: 1.7,
-              whiteSpace: 'pre-wrap',
-              marginBottom: '20px',
-              backgroundColor: 'var(--bg-card-subtle)',
-              padding: '16px 20px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {ragResult.answer}
-          </div>
+          <div className="rg-answer">{ragResult.answer}</div>
 
           {ragResult.chunks.length > 0 && (
-            <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontSize: '11px', fontWeight: 800, marginBottom: '10px', textTransform: 'uppercase', color: 'var(--color-dark-navy)' }}>
-                Source passages
-              </h4>
-              <ol style={{ display: 'flex', flexDirection: 'column', gap: '8px', listStyle: 'none', padding: 0, margin: 0 }}>
+            <>
+              <h3 className="ds-subhead">Source passages</h3>
+              <ol className="rg-passages">
                 {ragResult.chunks.map((chunk, idx) => {
                   const url = safeHttpUrl(chunk.source_url);
                   const cited = ragResult.citations.includes(idx + 1);
                   return (
-                    <li
-                      key={`${chunk.source}-${chunk.chunk_id}`}
-                      style={{
-                        padding: '12px 16px',
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: '6px',
-                        border: cited ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                      }}
-                    >
-                      <div className="flex-between" style={{ marginBottom: '4px', gap: '8px' }}>
-                        <strong style={{ fontSize: '13px', color: 'var(--color-dark-navy)' }}>
+                    <li key={`${chunk.source}-${chunk.chunk_id}`} className={cited ? 'is-cited' : undefined}>
+                      <div className="rg-passage-head">
+                        <span className="ds-row-label">
                           [{idx + 1}] {chunk.section}
-                          {cited && <span style={{ fontWeight: 600, color: 'var(--color-primary-blue)' }}> · cited</span>}
-                        </strong>
+                          {cited && <span className="ds-lead-tag" style={{ marginLeft: 8 }}>cited</span>}
+                        </span>
                         {url && (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ fontSize: '11px', color: 'var(--color-primary-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <span>Official source</span>
-                            <ExternalLink size={12} />
+                          <a className="ds-icon-btn" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open official source" data-tip="Official source">
+                            <ExternalLink size={14} aria-hidden />
                           </a>
                         )}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <span className="ds-row-meta">
                         {chunk.document_title || chunk.source}
                         {chunk.authority ? ` · ${chunk.authority}` : ''}
                         {chunk.retrieved_at ? ` · retrieved ${chunk.retrieved_at}` : ''}
                         {` · ${chunk.score_type === 'cosine_similarity' ? 'similarity' : 'keyword match'} ${chunk.similarity.toFixed(2)}`}
-                      </div>
-                      <details style={{ marginTop: '6px', fontSize: '12px' }}>
-                        <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)' }}>Show passage</summary>
-                        <div style={{ whiteSpace: 'pre-wrap', marginTop: '6px', color: 'var(--text-primary)' }}>{chunk.text}</div>
+                      </span>
+                      <details className="rg-passage-text">
+                        <summary>Show passage</summary>
+                        <div>{chunk.text}</div>
                       </details>
                     </li>
                   );
                 })}
               </ol>
-            </div>
+            </>
           )}
-
-          <div className="card-financial" style={{ padding: '10px 14px', borderRadius: '6px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ShieldAlert size={15} style={{ flexShrink: 0 }} />
+          <p className="ds-faint" style={{ display: 'flex', gap: 6, marginTop: 16 }}>
+            <ShieldAlert size={14} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
             <span>{ragResult.disclaimer}</span>
-          </div>
-        </div>
+          </p>
+        </Section>
       )}
+
+      <Section id="rg-authorities" title="Official authorities">
+        <div className="ds-table-wrap">
+          <table className="ds-table">
+            <tbody>
+              {country.officialSources.map((src) => {
+                const url = safeHttpUrl(src.url);
+                return (
+                  <tr key={src.name}>
+                    <td className="ds-row-label">{src.name}</td>
+                    <td className="ds-muted" style={{ width: 160 }}>{src.type}</td>
+                    <td style={{ width: 48, textAlign: 'right' }}>
+                      {url && (
+                        <a className="ds-icon-btn" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${src.name}`} data-tip="Open website">
+                          <ExternalLink size={14} aria-hidden />
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Section>
 
       <RegulatoryMonitorPanel />
     </div>

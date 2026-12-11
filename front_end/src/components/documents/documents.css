@@ -1,0 +1,31 @@
+/* Import documents page — layout only; tokens from styles/enterprise.css. */
+.doc-upload {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 24px;
+  margin-bottom: 8px;
+}
+
+.doc-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.doc-pick.is-busy { opacity: 0.7; cursor: progress; }
+.doc-pick:focus-within { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+
+/* Native input stays focusable and clickable but invisible over the label. */
+.doc-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.doc-quote { font-style: italic; color: var(--ds-ink-2); }

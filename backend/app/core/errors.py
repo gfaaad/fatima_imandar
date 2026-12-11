@@ -14,7 +14,7 @@ import uuid
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("argus.errors")
@@ -74,6 +74,16 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError):
         logger.error("Database error [%s] %s %s: %s", _request_id(request), request.method,
                      request.url.path, type(exc).__name__)
+        # Connection-level failures (pooler down, network, auth to Postgres) are
+        # reported as 503 so the UI can say "database unavailable" rather than
+        # a generic server error or "backend unreachable".
+        if isinstance(exc, OperationalError) or (isinstance(exc, DBAPIError) and exc.connection_invalidated):
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content=_body(request, "The database is currently unavailable. Please try again shortly.",
+                              "database_unavailable"),
+                headers={"Retry-After": "15"},
+            )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content=_body(request, "A database error occurred. It has been logged.", "database_error"),

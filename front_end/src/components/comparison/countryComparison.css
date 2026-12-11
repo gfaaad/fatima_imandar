@@ -1,0 +1,37 @@
+.cmp-table td,
+.cmp-table th {
+  padding-left: 14px;
+}
+
+.cmp-table td:first-child,
+.cmp-table th:first-child {
+  padding-left: 0;
+}
+
+.cmp-country {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+.cmp-score {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ds-ink);
+}
+
+.cmp-score.is-top {
+  font-weight: 650;
+  color: var(--ds-accent);
+}
+
+.cmp-delta {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+.cmp-text {
+  font-size: 13px;
+  line-height: 1.45;
+}

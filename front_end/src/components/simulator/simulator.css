@@ -1,0 +1,35 @@
+/* Cost simulation page — layout only; tokens from styles/enterprise.css. */
+.sim-table td { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
+.sim-table .form-input { width: 100%; min-width: 90px; padding: 6px 8px; font-size: 13px; }
+.sim-table td:first-child .form-input { min-width: 200px; }
+.sim-table input[type='checkbox'] { accent-color: var(--ds-accent); width: 15px; height: 15px; }
+
+.sim-params {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+
+.sim-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ds-muted); }
+.sim-field .form-input { width: 170px; padding: 7px 10px; font-size: 13px; }
+
+.sim-hist {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 120px;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid var(--ds-rule-strong);
+}
+
+.sim-hist > span {
+  position: relative;
+  flex: 1;
+  min-height: 1px;
+  background: var(--ds-accent);
+  opacity: 0.7;
+}
+
+.sim-hist > span:hover { opacity: 1; }

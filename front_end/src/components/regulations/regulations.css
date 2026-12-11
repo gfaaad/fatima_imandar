@@ -1,0 +1,79 @@
+.rg-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--ds-rule-strong);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.rg-ask:focus-within {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 3px rgba(29, 78, 137, 0.12);
+}
+
+.rg-ask__icon { color: var(--ds-faint); flex-shrink: 0; }
+
+.rg-ask input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ds-ink);
+}
+
+.rg-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 12px;
+}
+
+.rg-answer {
+  font-size: 14.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--ds-ink);
+  max-width: 78ch;
+}
+
+.rg-passages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rg-passages > li {
+  padding: 10px 0 10px 12px;
+  border-bottom: 1px solid var(--ds-rule);
+  border-left: 2px solid transparent;
+}
+
+.rg-passages > li.is-cited { border-left-color: var(--ds-accent); }
+
+.rg-passage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.rg-passage-text {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.rg-passage-text summary {
+  cursor: pointer;
+  color: var(--ds-muted);
+}
+
+.rg-passage-text > div {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  color: var(--ds-ink-2);
+}

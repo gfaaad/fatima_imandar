@@ -87,6 +87,12 @@ Backend services supporting the ARGUS decision-support platform for startups and
 # ------------------------------------------------------------------------------
 # Auth uses bearer tokens (Authorization header), not cookies, so credentials are off.
 # Any localhost port is accepted only in development.
+#
+# Order matters: Starlette runs the middleware added LAST as the outermost
+# layer. CORS is added last so that every response — including the 429s the
+# rate limiter returns itself — carries Access-Control-Allow-Origin. Without
+# it the browser hides the real status and the UI reports "unreachable".
+app.add_middleware(RequestContextMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
@@ -94,10 +100,12 @@ app.add_middleware(
                         if settings.ENVIRONMENT == "development" else None),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    # X-Workspace-ID is sent by the frontend on every authenticated request;
+    # leaving it out made the browser reject the preflight (HTTP 400), which the
+    # app surfaced as "Backend server unreachable".
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Workspace-ID"],
     expose_headers=["X-Request-ID", "Content-Disposition"],
 )
-app.add_middleware(RequestContextMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
 register_exception_handlers(app)
 
 

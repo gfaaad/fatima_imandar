@@ -105,4 +105,42 @@ describe('savePlanSnapshot', () => {
     expect(body.workforce.every((w: { currency: string; id: string | null }) => w.currency === 'USD' && w.id === null)).toBe(true);
     expect(body).not.toHaveProperty('user_id');
   });
+
+  it('sends the company details and role details the expansion form collects', async () => {
+    const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
+    const spy = mockFetch(200, { created: false, plan: { id, title: 'x', workforce: [] } });
+    const plan = {
+      ...DEFAULT_EXPANSION_PLAN,
+      id,
+      profile: { ...DEFAULT_EXPANSION_PLAN.profile, website: 'acme.com', currentEmployees: 24, annualRevenueUSD: 450000 },
+      workforce: [{ ...DEFAULT_EXPANSION_PLAN.workforce[0], languageRequirement: 'German B2', qualification: 'CFA' }],
+    };
+    await ApiService.savePlanSnapshot(plan);
+    const body = JSON.parse(String(spy.mock.calls[0][1]?.body));
+    expect(body.company).toMatchObject({
+      website: 'https://acme.com',
+      employee_count: 24,
+      annual_revenue_usd: 450000,
+      business_model: plan.profile.businessModel,
+    });
+    expect(body.workforce[0].details).toMatchObject({ languageRequirement: 'German B2', qualification: 'CFA' });
+  });
+
+  it('leaves an unusable website unset instead of failing the save', async () => {
+    const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
+    const spy = mockFetch(200, { created: false, plan: { id, title: 'x', workforce: [] } });
+    await ApiService.savePlanSnapshot({ ...DEFAULT_EXPANSION_PLAN, id, profile: { ...DEFAULT_EXPANSION_PLAN.profile, website: 'n/a' } });
+    expect(JSON.parse(String(spy.mock.calls[0][1]?.body)).company.website).toBeNull();
+  });
+});
+
+describe('workforce details round trip', () => {
+  it('reads language and qualification back from the stored role details', () => {
+    const plan = mapBackendPlanToExpansionPlan({
+      id: 'p',
+      title: 't',
+      workforce: [{ id: 'w', plan_id: 'p', role_category: 'Sales', headcount: 2, details: { languageRequirement: 'Arabic', qualification: 'MBA' } }],
+    } as never);
+    expect(plan.workforce[0]).toMatchObject({ role: 'Sales', count: 2, languageRequirement: 'Arabic', qualification: 'MBA' });
+  });
 });

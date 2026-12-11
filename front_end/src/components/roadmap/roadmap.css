@@ -1,0 +1,84 @@
+/* Roadmap page — layout only; tokens from styles/enterprise.css. */
+
+.rm-phases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rm-phase {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--ds-rule);
+}
+
+.rm-phase:first-child { border-top: 1px solid var(--ds-rule-strong); }
+
+.rm-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ds-rule-strong);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm-phase.is-done .rm-marker {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent);
+  color: #fff;
+}
+
+.rm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rm-title {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+.rm-desc { margin: 4px 0 10px; line-height: 1.5; }
+.rm-auth { color: var(--ds-muted); }
+.rm-auth::before { content: '· '; }
+
+.rm-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rm-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ds-ink-2);
+  cursor: pointer;
+}
+
+.rm-task input {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  accent-color: var(--ds-accent);
+  cursor: pointer;
+}
+
+.rm-task.is-checked span { color: var(--ds-faint); text-decoration: line-through; }

@@ -132,20 +132,51 @@ D:\EDI_Ty\
 
 ## 5. Running the Application
 
-### 1. Launch FastAPI Backend
+### One command (Windows)
+From the project folder, in Command Prompt or PowerShell:
 ```powershell
-cd D:\EDI_Ty\backend
+.\dev.cmd
+```
+This runs `scripts\dev.ps1`, which:
+- starts the FastAPI backend with `backend\venv` on **127.0.0.1:8001** (with `--reload`) and Vite on **127.0.0.1:5173**, each in its own window so the logs stay visible;
+- reuses a server that is already running instead of starting a duplicate;
+- refuses to start (and names the process) if another program holds port 8001 or 5173. It never kills processes;
+- waits for the servers, then reports **liveness**, **database readiness** and the frontend URL.
+
+| Command | What it does |
+|---|---|
+| `.\dev.cmd` | Start (or reuse) backend + frontend |
+| `.\dev.cmd -Backend` / `.\dev.cmd -Frontend` | Start only one of them |
+| `.\dev.cmd -Check` | Start nothing; report what is running and healthy |
+
+Exit code: `0` ready, `1` a server failed to start (or a port is taken), `2` backend up but the database is not ready.
+Stop the servers by closing their windows (or Ctrl+C in them).
+
+### Health endpoints
+| Endpoint | Meaning |
+|---|---|
+| `GET /api/v1/health` (also `/health`) | **Liveness**: the API process is up. No database access. |
+| `GET /api/v1/health/database` (also `/health/database`) | **Readiness**: database reachable and schema current. `503` with `database: disconnected / not_configured` or `status: migration_pending` otherwise. |
+
+Neither response contains credentials, hostnames or connection strings.
+
+The frontend tells failures apart:
+- **"Cannot reach the ARGUS backend"**: no HTTP response at all (server not running, wrong `VITE_API_BASE_URL`, or a CORS rejection).
+- **"Database unavailable"**: the backend answered `503 database_unavailable` because it could not reach PostgreSQL.
+
+Both banners re-check every 10 s and clear themselves on recovery. The backend URL is configured in one place: `VITE_API_BASE_URL` in `front_end/.env`, read by `front_end/src/config/api.ts`.
+
+### Manual start (any OS)
+```powershell
+cd backend
 .\venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
-- Interactive API Swagger Docs: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
-- Health Check: [http://127.0.0.1:8001/health](http://127.0.0.1:8001/health)
-
-### 2. Launch React Frontend
 ```powershell
-cd D:\EDI_Ty\front_end
+cd front_end
 npm run dev
 ```
-- Web Application: [http://127.0.0.1:5173/](http://127.0.0.1:5173/)
+- Web application: [http://127.0.0.1:5173/](http://127.0.0.1:5173/)
+- API docs: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
 
 ---
 

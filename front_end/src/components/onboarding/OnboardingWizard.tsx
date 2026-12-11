@@ -1,46 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Trash2 } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import type {
-  ExpansionObjective,
-  IndustryType,
   BusinessModelType,
-  RoleCategory,
   CurrencyCode,
+  ExpansionObjective,
+  ExpansionPlan,
+  IndustryType,
+  RoleCategory,
   RoleRequirement,
-  FactorWeights,
 } from '../../types';
+import { ApiService, isPersistedId, type RiskAssessmentResponse } from '../../services/apiService';
 import { CurrencyService } from '../../services/currencyService';
 import { FactorService, FACTOR_CATEGORIES } from '../../services/factorService';
 import { LabourService } from '../../services/labourService';
+import { COUNTRIES_DATA } from '../../data/countriesData';
 import {
-  ArrowRight,
-  ArrowLeft,
-  Check,
-  Plus,
-  Trash2,
-  AlertTriangle,
-  Sparkles,
-  Info,
-} from 'lucide-react';
+  FORM_STEPS,
+  FORM_STEP_COUNT,
+  draftFromPlan,
+  firstInvalidStep,
+  normaliseWebsite,
+  onboardingStatus,
+  validateStep,
+  type FormDraft,
+} from '../../workflow/onboarding';
+import { DocumentImport } from '../documents/DocumentsView';
+import { IconAction } from '../ui/primitives';
+import './expansionForm.css';
 
-const WORKFORCE_CATEGORIES: { category: RoleCategory; description: string }[] = [
-  { category: 'Software / IT', description: 'Engineers, architects, QA, DevOps, cloud infrastructure' },
-  { category: 'Customer Support', description: 'Customer success reps, help desk, contact center agents' },
-  { category: 'Sales', description: 'Account executives, SDRs, regional business development' },
-  { category: 'Marketing', description: 'Growth marketing, performance marketing, content, brand' },
-  { category: 'Finance / Accounting', description: 'CPAs, statutory accountants, financial controllers, payroll' },
-  { category: 'Human Resources', description: 'People ops, talent acquisition, employer compliance' },
-  { category: 'Management', description: 'Managing directors, VP/C-suite, general managers' },
-  { category: 'Skilled Technical Workers', description: 'Technicians, field engineers, electricians, QA inspectors' },
-  { category: 'Physical / Manual Labour', description: 'General labourers, construction crew, assembly workers' },
-  { category: 'Warehouse / Logistics', description: 'Forklift operators, pickers, inventory coordinators' },
-  { category: 'Manufacturing Workers', description: 'Plant operators, machinists, fabrication staff' },
-  { category: 'Delivery / Operations', description: 'Drivers, dispatchers, fleet coordinators' },
-  { category: 'Healthcare / Specialized Professionals', description: 'Licensed medical, biotech researchers, clinical staff' },
-  { category: 'Other', description: 'General administrative or bespoke corporate roles' },
-];
-
-const INDUSTRY_OPTIONS: IndustryType[] = [
+const INDUSTRIES: IndustryType[] = [
   'Software / SaaS',
   'E-commerce',
   'Retail',
@@ -54,7 +43,20 @@ const INDUSTRY_OPTIONS: IndustryType[] = [
   'Other',
 ];
 
-const OBJECTIVE_OPTIONS: ExpansionObjective[] = [
+const BUSINESS_MODELS: { value: BusinessModelType; label: string }[] = [
+  { value: 'B2B', label: 'B2B' },
+  { value: 'B2C', label: 'B2C' },
+  { value: 'B2B2C', label: 'B2B2C' },
+  { value: 'Marketplace', label: 'Marketplace / platform' },
+  { value: 'Subscription', label: 'Subscription' },
+  { value: 'Physical Product', label: 'Physical product' },
+  { value: 'Services', label: 'Services' },
+  { value: 'Other', label: 'Other' },
+];
+
+const COMPANY_SIZES = ['1-10 employees', '11-50 employees', '51-200 employees', '201+ employees'];
+
+const OBJECTIVES: ExpansionObjective[] = [
   'Enter a new market',
   'Open sales office',
   'Open development centre',
@@ -66,890 +68,744 @@ const OBJECTIVE_OPTIONS: ExpansionObjective[] = [
   'Remote operations',
 ];
 
+const TIMELINES = [
+  { value: '1-3 months', label: '1–3 months' },
+  { value: '3-6 months', label: '3–6 months' },
+  { value: '6-12 months', label: '6–12 months' },
+  { value: '12+ months', label: '12+ months' },
+];
+
+const ROLE_CATEGORIES: RoleCategory[] = [
+  'Software / IT',
+  'Customer Support',
+  'Sales',
+  'Marketing',
+  'Finance / Accounting',
+  'Human Resources',
+  'Management',
+  'Skilled Technical Workers',
+  'Physical / Manual Labour',
+  'Warehouse / Logistics',
+  'Manufacturing Workers',
+  'Delivery / Operations',
+  'Healthcare / Specialized Professionals',
+  'Other',
+];
+
+const CURRENCIES: CurrencyCode[] = ['INR', 'USD', 'EUR', 'GBP', 'SGD', 'AED'];
+
+type Experience = RoleRequirement['experience'];
+type Preference = RoleRequirement['preference'];
+type WorkMode = RoleRequirement['workMode'];
+
+interface Completion {
+  plan: ExpansionPlan;
+  risk: RiskAssessmentResponse | null;
+  riskError: string | null;
+}
+
+const num = (v: string): number | undefined => (v.trim() === '' ? undefined : Number(v));
+
+/**
+ * The expansion form: five input steps, one at a time. Each Continue validates
+ * the step and saves the plan, so the form can be resumed. Submitting saves
+ * all inputs, marks the form complete and generates the stored risk analysis;
+ * results are then read in the analysis sections of the main navigation.
+ */
 export const OnboardingWizard: React.FC = () => {
-  const { activePlan, updatePlan, savePlanToApi, setActiveView } = usePlan();
-  const [step, setStep] = useState<number>(1);
+  const { activePlan, updatePlan, savePlanToApi, setActiveView, setSelectedCountryCode } = usePlan();
+  const initial = onboardingStatus(activePlan, isPersistedId(activePlan.id));
+  const [draft, setDraft] = useState<FormDraft>(() => draftFromPlan(activePlan));
+  const [step, setStep] = useState(initial.step);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'continue' | 'exit' | 'submit' | null>(null);
+  const [done, setDone] = useState<Completion | null>(null);
+  const submitted = !!activePlan.workflowState?.onboarding?.completedAt || initial.completed;
 
-  // Form State
-  const [profile, setProfile] = useState(activePlan.profile);
-  const [objectives, setObjectives] = useState<ExpansionObjective[]>(activePlan.objectives);
-  const [workforce, setWorkforce] = useState<RoleRequirement[]>(activePlan.workforce);
-  const [factorWeights, setFactorWeights] = useState<FactorWeights>(
-    activePlan.factorWeights || {
-      market: 20,
-      cost: 25,
-      labour: 25,
-      businessEnvironment: 10,
-      regulatory: 15,
-      risk: 5,
-    }
-  );
-
-  // Populate form fields whenever the active plan changes
+  // Reload the form only when a different plan is opened. Background syncs of
+  // this plan, and the server id our own first save assigns, keep the draft.
+  const planKey = useRef(activePlan.id);
+  const saving = useRef(false);
   useEffect(() => {
-    setProfile(activePlan.profile);
-    setObjectives(activePlan.objectives);
-    setWorkforce(activePlan.workforce);
-    if (activePlan.factorWeights) {
-      setFactorWeights(activePlan.factorWeights);
-    }
+    if (planKey.current === activePlan.id) return;
+    const ownFirstSave = saving.current && !isPersistedId(planKey.current);
+    planKey.current = activePlan.id;
+    if (ownFirstSave) return;
+    setDraft(draftFromPlan(activePlan));
+    setStep(onboardingStatus(activePlan, isPersistedId(activePlan.id)).step);
+    setDone(null);
+    setError(null);
   }, [activePlan]);
 
-  // Role builder state
-  const [selectedCategory, setSelectedCategory] = useState<RoleCategory>('Software / IT');
-  const [newCount, setNewCount] = useState<number>(3);
-  const [newExp, setNewExp] = useState<'Entry' | 'Mid' | 'Senior'>('Mid');
-  const [newSalary, setNewSalary] = useState<number>(5500);
-  const [newPreference, setNewPreference] = useState<'Local employee' | 'Foreign employee' | 'Either'>('Either');
-  const [newWorkMode, setNewWorkMode] = useState<'On-site' | 'Hybrid' | 'Remote'>('Hybrid');
-  const [newLanguage, setNewLanguage] = useState<string>('English required');
-  const [newQualification, setNewQualification] = useState<string>('');
+  const current = FORM_STEPS[step - 1];
+  const isLast = step === FORM_STEP_COUNT;
+  const setProfile = (patch: Partial<FormDraft['profile']>) =>
+    setDraft((d) => ({ ...d, profile: { ...d.profile, ...patch } }));
 
-  const handleObjectiveToggle = (obj: ExpansionObjective) => {
-    if (objectives.includes(obj)) {
-      setObjectives(objectives.filter((o) => o !== obj));
-    } else {
-      setObjectives([...objectives, obj]);
+  const go = (n: number) => {
+    setStep(n);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /** The plan with the draft applied and the form position recorded. */
+  const buildPlan = (onboarding: { step: number; completedAt?: string }, normaliseWeights = false): ExpansionPlan => {
+    const p = draft.profile;
+    const name = p.name.trim();
+    return {
+      ...activePlan,
+      name: `${name} Expansion Plan`,
+      profile: {
+        ...p,
+        name,
+        website: normaliseWebsite(p.website) ?? undefined,
+        financialConstraints: p.financialConstraints?.trim() || undefined,
+        expansionBudgetUSD: Math.round(CurrencyService.convert(p.expansionBudgetHomeCurrency, p.homeCurrency, 'USD')),
+      },
+      objectives: draft.objectives,
+      workforce: draft.workforce,
+      factorWeights: normaliseWeights ? FactorService.normalizeWeights(draft.factorWeights) : draft.factorWeights,
+      selectedCountries: draft.selectedCountries,
+      targetCountryCode: draft.targetCountryCode,
+      workflowState: {
+        ...activePlan.workflowState,
+        onboarding: { ...activePlan.workflowState?.onboarding, ...onboarding },
+      },
+    };
+  };
+
+  const persist = async (plan: ExpansionPlan) => {
+    updatePlan(plan);
+    setSelectedCountryCode(plan.targetCountryCode);
+    saving.current = true;
+    try {
+      return await savePlanToApi(plan);
+    } finally {
+      saving.current = false;
     }
   };
 
-  const handleAddRole = () => {
-    const item: RoleRequirement = {
-      id: `wf-${Date.now()}`,
-      role: selectedCategory,
-      count: Math.max(1, newCount),
-      experience: newExp,
-      salaryExpectationMonthlyUSD: Math.max(500, newSalary),
-      preference: newPreference,
-      workMode: newWorkMode,
-      languageRequirement: newLanguage || 'English required',
-      qualification: newQualification || undefined,
-      languages: ['English'],
-    };
-    setWorkforce([...workforce, item]);
+  const SAVE_FAILED = 'Your inputs could not be saved. Check the connection and try again.';
+
+  const onContinue = async () => {
+    const problem = validateStep(current.id, draft);
+    if (problem) return setError(problem);
+    setBusy('continue');
+    const saved = await persist(buildPlan({ step: step + 1 }));
+    setBusy(null);
+    if (!saved) return setError(SAVE_FAILED);
+    go(step + 1);
   };
 
-  const handleRemoveRole = (id: string) => {
-    setWorkforce(workforce.filter((w) => w.id !== id));
+  const onSaveExit = async () => {
+    // The server needs the company basics to store a plan at all.
+    const problem = validateStep('company', draft);
+    if (problem) return setError(`Complete step 1 before saving: ${problem}`);
+    setBusy('exit');
+    const saved = await persist(buildPlan({ step }));
+    setBusy(null);
+    if (!saved) return setError(SAVE_FAILED);
+    setActiveView('landing');
   };
 
-  const weightsValidation = FactorService.validateWeights(factorWeights);
+  const onSubmit = async () => {
+    const bad = firstInvalidStep(draft);
+    if (bad) {
+      go(bad);
+      setError(validateStep(FORM_STEPS[bad - 1].id, draft));
+      return;
+    }
+    setBusy('submit');
+    const saved = await persist(buildPlan({ step: FORM_STEP_COUNT, completedAt: new Date().toISOString() }, true));
+    if (!saved) {
+      setBusy(null);
+      return setError(SAVE_FAILED);
+    }
+    // Generate the stored analysis from the saved inputs.
+    let risk: RiskAssessmentResponse | null = null;
+    let riskError: string | null = null;
+    try {
+      risk = await ApiService.assessRisk(saved.id, saved.targetCountryCode);
+    } catch (e) {
+      riskError = e instanceof Error ? e.message : String(e);
+    }
+    setBusy(null);
+    setDone({ plan: saved, risk, riskError });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  const handleFinish = async () => {
-    const usdBudget = Math.round(
-      CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'USD')
+  if (done) {
+    return (
+      <CompletionState
+        result={done}
+        onOpenAnalysis={() => setActiveView('overview')}
+        onEdit={() => {
+          setDone(null);
+          go(1);
+        }}
+      />
     );
-
-    const generatedPlan = {
-      ...activePlan,
-      name: `${profile.name} Expansion Plan`,
-      profile: {
-        ...profile,
-        expansionBudgetUSD: usdBudget,
-      },
-      objectives,
-      workforce,
-      factorWeights: FactorService.normalizeWeights(factorWeights),
-    };
-
-    updatePlan(generatedPlan);
-    await savePlanToApi(generatedPlan);
-    setActiveView('overview');
-  };
-
-  const totalEmployeesPlanned = workforce.reduce((acc, w) => acc + w.count, 0);
+  }
 
   return (
-    <div style={{ maxWidth: '920px', margin: '0 auto', padding: '24px 0' }}>
-      {/* Progress Header */}
-      <div className="argus-card" style={{ marginBottom: '24px', padding: '20px 24px' }}>
-        <div className="flex-between" style={{ marginBottom: '12px' }}>
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              EXPANSION CONFIGURATOR • STEP {step} OF 5
-            </div>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>
-              {step === 1 && '1. Company Profile & Expansion Goals'}
-              {step === 2 && '2. Workforce Requirements & Roles'}
-              {step === 3 && '3. Expansion Factors & Priorities'}
-              {step === 4 && '4. Target Destinations & Currency Budget'}
-              {step === 5 && '5. Review & Generate Expansion Plan'}
-            </h2>
-          </div>
-          <span className="score-badge score-high" style={{ fontSize: '13px', padding: '6px 14px' }}>
-            {Math.round((step / 5) * 100)}% Complete
-          </span>
-        </div>
+    <div className="xf">
+      <header className="xf-head">
+        <p className="xf-count">
+          Step {step} of {FORM_STEP_COUNT}
+          {'optional' in current && current.optional ? ' · Optional' : ''}
+        </p>
+        <h1 className="xf-title">{current.label}</h1>
+        <ol className="xf-progress" aria-label={`Step ${step} of ${FORM_STEP_COUNT}`}>
+          {FORM_STEPS.map((s, i) => (
+            <li key={s.id} className={i + 1 < step ? 'is-done' : i + 1 === step ? 'is-current' : ''}>
+              <span className="ds-sr-only">
+                {s.label}
+                {i + 1 < step ? ' (done)' : i + 1 === step ? ' (current)' : ''}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </header>
 
-        {/* Progress Bar */}
-        <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-          <div
-            style={{
-              height: '100%',
-              width: `${(step / 5) * 100}%`,
-              backgroundColor: 'var(--accent-blue)',
-              transition: 'width 0.3s ease',
-            }}
-          />
-        </div>
+      <div className="xf-body">
+        {current.id === 'company' && <CompanyStep draft={draft} setProfile={setProfile} />}
+        {current.id === 'documents' && (
+          <DocumentsStep onApplied={(patch) => setProfile(patch)} />
+        )}
+        {current.id === 'markets' && <MarketsStep draft={draft} setDraft={setDraft} setProfile={setProfile} />}
+        {current.id === 'workforce' && <WorkforceStep draft={draft} setDraft={setDraft} setProfile={setProfile} />}
+        {current.id === 'budget' && <BudgetStep draft={draft} setDraft={setDraft} setProfile={setProfile} />}
       </div>
 
-      {/* ============================================================ */}
-      {/* STEP 1: BUSINESS PROFILE & OBJECTIVES                         */}
-      {/* ============================================================ */}
-      {step === 1 && (
-        <div className="argus-card">
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Company Information</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-              Configure your core business details so ARGUS can tailor regulatory thresholds, corporate structure, and market sizing.
-            </p>
-          </div>
-
-          <div className="grid-2" style={{ gap: '20px', marginBottom: '24px' }}>
-            <div className="form-group">
-              <label className="form-label">Startup / Company Name</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="e.g. Acme Global Tech"
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Current Country / Headquarters</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="e.g. India, United States, UK"
-                value={profile.currentCountry}
-                onChange={(e) => setProfile({ ...profile, currentCountry: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Industry / Business Type</label>
-              <select
-                className="form-select"
-                value={profile.industry}
-                onChange={(e) => setProfile({ ...profile, industry: e.target.value as IndustryType })}
-              >
-                {INDUSTRY_OPTIONS.map((ind) => (
-                  <option key={ind} value={ind}>
-                    {ind}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Business Model</label>
-              <select
-                className="form-select"
-                value={profile.businessModel}
-                onChange={(e) => setProfile({ ...profile, businessModel: e.target.value as BusinessModelType })}
-              >
-                <option value="B2B">B2B (Enterprise / SMB)</option>
-                <option value="B2C">B2C (Consumer)</option>
-                <option value="B2B2C">B2B2C (Partner)</option>
-                <option value="Marketplace">Marketplace / Platform</option>
-                <option value="Subscription">Subscription / Recurring</option>
-                <option value="Physical Product">Physical Product / Hardware</option>
-                <option value="Services">Consulting / Services</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Current Company Size</label>
-              <select
-                className="form-select"
-                value={profile.companySize}
-                onChange={(e) => setProfile({ ...profile, companySize: e.target.value })}
-              >
-                <option value="1-10 employees">1–10 employees</option>
-                <option value="11-50 employees">11–50 employees</option>
-                <option value="51-200 employees">51–200 employees</option>
-                <option value="201+ employees">201+ employees</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Current Annual Revenue (Optional)</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="e.g. $450,000 USD or ₹3.5 Cr"
-                value={profile.currentRevenueText || ''}
-                onChange={(e) => setProfile({ ...profile, currentRevenueText: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Target Expansion Timeline</label>
-              <select
-                className="form-select"
-                value={profile.timeline}
-                onChange={(e) => setProfile({ ...profile, timeline: e.target.value })}
-              >
-                <option value="1-3 months">1–3 months (Immediate Execution)</option>
-                <option value="3-6 months">3–6 months (Standard Strategy)</option>
-                <option value="6-12 months">6–12 months (Medium-term Planning)</option>
-                <option value="12+ months">12+ months (Exploratory)</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Has Physical Goods / Inventory?</label>
-              <select
-                className="form-select"
-                value={profile.hasPhysicalProducts ? 'yes' : 'no'}
-                onChange={(e) => setProfile({ ...profile, hasPhysicalProducts: e.target.value === 'yes' })}
-              >
-                <option value="no">No (Digital / Software / Pure Services)</option>
-                <option value="yes">Yes (Requires warehousing, customs, or physical shipping)</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '20px' }}>
-            <label className="form-label" style={{ marginBottom: '8px', fontSize: '14px', fontWeight: 700 }}>
-              Primary Expansion Objectives (Select all that apply)
-            </label>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-              ARGUS uses your selected objectives to evaluate foreign ownership restrictions and local branch vs. subsidiary structures.
-            </p>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              {OBJECTIVE_OPTIONS.map((obj) => {
-                const selected = objectives.includes(obj);
-                return (
-                  <button
-                    key={obj}
-                    type="button"
-                    style={{
-                      padding: '10px 16px',
-                      borderRadius: 'var(--radius-sm)',
-                      border: selected ? '2px solid var(--accent-blue)' : '1px solid var(--border-color)',
-                      backgroundColor: selected ? 'var(--accent-blue-light)' : '#ffffff',
-                      color: selected ? 'var(--accent-blue)' : 'var(--text-primary)',
-                      fontWeight: selected ? 700 : 500,
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                    }}
-                    onClick={() => handleObjectiveToggle(obj)}
-                  >
-                    {selected && <Check size={16} />}
-                    <span>{obj}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+      {error && (
+        <p className="ds-note ds-note--error xf-error" role="alert">
+          {error}
+        </p>
       )}
 
-      {/* ============================================================ */}
-      {/* STEP 2: WORKFORCE REQUIREMENTS ACROSS 14 CATEGORIES          */}
-      {/* ============================================================ */}
-      {step === 2 && (
-        <div>
-          <div className="argus-card" style={{ marginBottom: '20px' }}>
-            <div className="flex-between">
-              <div>
-                <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Workforce Roles & Staffing Requirements</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                  Specify the exact types of employees you plan to hire. Avoid generic employee numbers.
-                </p>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  TOTAL WORKFORCE
-                </span>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--accent-blue)' }} className="text-mono">
-                  {totalEmployeesPlanned} <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Staff</span>
-                </div>
-              </div>
-            </div>
-
-            {/* List of currently added roles */}
-            <div style={{ marginTop: '16px' }}>
-              {workforce.length === 0 ? (
-                <div
-                  style={{
-                    padding: '24px',
-                    textAlign: 'center',
-                    backgroundColor: '#f8fafc',
-                    borderRadius: '8px',
-                    border: '1px dashed var(--border-color)',
-                    color: 'var(--text-muted)',
-                    fontSize: '13px',
-                  }}
-                >
-                  No roles configured yet. Use the role builder below to select categories, counts, and salary expectations.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {workforce.map((w) => (
-                    <div
-                      key={w.id}
-                      style={{
-                        padding: '16px',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                        backgroundColor: '#ffffff',
-                      }}
-                    >
-                      <div className="flex-between" style={{ marginBottom: '8px' }}>
-                        <div className="flex-gap-2">
-                          <strong style={{ fontSize: '15px' }}>{w.role}</strong>
-                          <span className="tag-chip score-high" style={{ fontWeight: 700 }}>
-                            {w.count} {w.count === 1 ? 'employee' : 'employees'}
-                          </span>
-                          <span className="tag-chip">{w.experience} Tier</span>
-                          <span className="tag-chip">{w.preference}</span>
-                          <span className="tag-chip">{w.workMode}</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--accent-red)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            fontSize: '12px',
-                          }}
-                          onClick={() => handleRemoveRole(w.id)}
-                        >
-                          <Trash2 size={15} /> Remove
-                        </button>
-                      </div>
-
-                      <div className="grid-3" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                        <div>
-                          <strong>Est. Salary:</strong> ${w.salaryExpectationMonthlyUSD.toLocaleString()} USD / mo
-                        </div>
-                        <div>
-                          <strong>Language:</strong> {w.languageRequirement || 'English'}
-                        </div>
-                        <div>
-                          <strong>Qualification:</strong> {w.qualification || 'Standard'}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Add Role Card */}
-          <div
-            className="argus-card"
-            style={{
-              border: '2px solid var(--accent-blue-border)',
-              backgroundColor: '#fafcff',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <Plus size={18} color="var(--accent-blue)" />
-              <h4 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--accent-blue)' }}>
-                Add Required Role from 14 Categories
-              </h4>
-            </div>
-
-            <div className="grid-3" style={{ gap: '16px', marginBottom: '16px' }}>
-              {/* Category */}
-              <div>
-                <label className="form-label">1. Workforce Category</label>
-                <select
-                  className="form-select"
-                  value={selectedCategory}
-                  onChange={(e) => {
-                    const cat = e.target.value as RoleCategory;
-                    setSelectedCategory(cat);
-                    const bm = LabourService.getRoleBenchmark('SG', cat);
-                    setNewSalary(Math.round((bm.monthlySalaryUSD.mid.min + bm.monthlySalaryUSD.mid.max) / 2));
-                  }}
-                >
-                  {WORKFORCE_CATEGORIES.map((c) => (
-                    <option key={c.category} value={c.category}>
-                      {c.category}
-                    </option>
-                  ))}
-                </select>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  {WORKFORCE_CATEGORIES.find((c) => c.category === selectedCategory)?.description}
-                </div>
-              </div>
-
-              {/* Number of Employees */}
-              <div>
-                <label className="form-label">2. Number of Employees</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  className="form-input"
-                  value={newCount}
-                  onChange={(e) => setNewCount(parseInt(e.target.value) || 1)}
-                />
-              </div>
-
-              {/* Experience Tier */}
-              <div>
-                <label className="form-label">3. Experience Level</label>
-                <select
-                  className="form-select"
-                  value={newExp}
-                  onChange={(e) => {
-                    const exp = e.target.value as 'Entry' | 'Mid' | 'Senior';
-                    setNewExp(exp);
-                    const bm = LabourService.getRoleBenchmark('SG', selectedCategory);
-                    const tier = exp === 'Entry' ? bm.monthlySalaryUSD.entry : exp === 'Senior' ? bm.monthlySalaryUSD.senior : bm.monthlySalaryUSD.mid;
-                    setNewSalary(Math.round((tier.min + tier.max) / 2));
-                  }}
-                >
-                  <option value="Entry">Entry (0–2 years)</option>
-                  <option value="Mid">Mid-level (3–6 years)</option>
-                  <option value="Senior">Senior / Lead (7+ years)</option>
-                </select>
-              </div>
-
-              {/* Salary Expectation */}
-              <div>
-                <label className="form-label">4. Expected Monthly Salary ($ USD)</label>
-                <input
-                  type="number"
-                  step="250"
-                  className="form-input"
-                  value={newSalary}
-                  onChange={(e) => setNewSalary(parseInt(e.target.value) || 1000)}
-                />
-              </div>
-
-              {/* Local vs Foreign Preference */}
-              <div>
-                <label className="form-label">5. Local vs. Foreign Preference</label>
-                <select
-                  className="form-select"
-                  value={newPreference}
-                  onChange={(e) => setNewPreference(e.target.value as any)}
-                >
-                  <option value="Local employee">Local employee (Resident / Citizen)</option>
-                  <option value="Foreign employee">Foreign employee (Requires Work Pass)</option>
-                  <option value="Either">Either (No strict preference)</option>
-                </select>
-              </div>
-
-              {/* Work Mode */}
-              <div>
-                <label className="form-label">6. Work Mode</label>
-                <select
-                  className="form-select"
-                  value={newWorkMode}
-                  onChange={(e) => setNewWorkMode(e.target.value as any)}
-                >
-                  <option value="Hybrid">Hybrid (In-office + Remote)</option>
-                  <option value="On-site">On-site (Mandatory office presence)</option>
-                  <option value="Remote">Remote (Distributed within country)</option>
-                </select>
-              </div>
-
-              {/* Language Requirement */}
-              <div>
-                <label className="form-label">7. Language Requirement</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. English required, German B2"
-                  value={newLanguage}
-                  onChange={(e) => setNewLanguage(e.target.value)}
-                />
-              </div>
-
-              {/* Qualification */}
-              <div style={{ gridColumn: 'span 2' }}>
-                <label className="form-label">8. Required Qualification (Optional)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. B.Tech / B.S. in CS, CFA, Certified Welder"
-                  value={newQualification}
-                  onChange={(e) => setNewQualification(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <button type="button" className="btn-primary btn-sm" onClick={handleAddRole}>
-              <Plus size={15} /> Add Role to Workforce Plan
+      <footer className="xf-nav">
+        <button type="button" className="xf-exit" onClick={() => void onSaveExit()} disabled={busy !== null}>
+          {busy === 'exit' ? 'Saving…' : 'Save & exit'}
+        </button>
+        <div className="xf-nav__main">
+          {step > 1 && (
+            <button type="button" className="btn-secondary" onClick={() => go(step - 1)} disabled={busy !== null}>
+              <ArrowLeft size={14} aria-hidden /> Previous
             </button>
-          </div>
+          )}
+          {isLast ? (
+            <button type="button" className="btn-primary" onClick={() => void onSubmit()} disabled={busy !== null}>
+              {busy === 'submit' ? 'Submitting…' : submitted ? 'Save and update analysis' : 'Submit'}
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => void onContinue()} disabled={busy !== null}>
+              {busy === 'continue' ? 'Saving…' : 'Continue'}
+              <ArrowRight size={14} aria-hidden />
+            </button>
+          )}
         </div>
+      </footer>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ steps -- */
+
+interface StepProps {
+  draft: FormDraft;
+  setDraft: React.Dispatch<React.SetStateAction<FormDraft>>;
+  setProfile: (patch: Partial<FormDraft['profile']>) => void;
+}
+
+const Field: React.FC<{ label: string; optional?: boolean; wide?: boolean; hint?: React.ReactNode; children: React.ReactNode }> = ({
+  label,
+  optional,
+  wide,
+  hint,
+  children,
+}) => (
+  <label className={`xf-field${wide ? ' xf-field--wide' : ''}`}>
+    <span className="xf-label">
+      {label}
+      {optional && <span className="xf-optional"> (optional)</span>}
+    </span>
+    {children}
+    {hint && <span className="xf-hint">{hint}</span>}
+  </label>
+);
+
+const CompanyStep: React.FC<Pick<StepProps, 'draft' | 'setProfile'>> = ({ draft, setProfile }) => {
+  const p = draft.profile;
+  return (
+    <div className="xf-grid">
+      <Field label="Company name">
+        <input className="form-input" value={p.name} onChange={(e) => setProfile({ name: e.target.value })} autoComplete="organization" />
+      </Field>
+      <Field label="Website" optional>
+        <input
+          className="form-input"
+          value={p.website ?? ''}
+          placeholder="example.com"
+          inputMode="url"
+          onChange={(e) => setProfile({ website: e.target.value })}
+        />
+      </Field>
+      <Field label="Industry">
+        <select className="form-select" value={p.industry} onChange={(e) => setProfile({ industry: e.target.value as IndustryType })}>
+          {INDUSTRIES.map((i) => (
+            <option key={i} value={i}>
+              {i}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Business model">
+        <select
+          className="form-select"
+          value={p.businessModel}
+          onChange={(e) => setProfile({ businessModel: e.target.value as BusinessModelType })}
+        >
+          {BUSINESS_MODELS.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Headquarters country">
+        <input className="form-input" value={p.currentCountry} onChange={(e) => setProfile({ currentCountry: e.target.value })} />
+      </Field>
+      <Field label="Company size">
+        <select className="form-select" value={p.companySize} onChange={(e) => setProfile({ companySize: e.target.value })}>
+          {COMPANY_SIZES.map((s) => (
+            <option key={s} value={s}>
+              {s.replace('-', '–')}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Current employees" optional>
+        <input
+          className="form-input"
+          type="number"
+          min={0}
+          value={p.currentEmployees ?? ''}
+          onChange={(e) => setProfile({ currentEmployees: num(e.target.value) as number })}
+        />
+      </Field>
+      <Field label="Annual revenue (USD)" optional>
+        <input
+          className="form-input"
+          type="number"
+          min={0}
+          step={1000}
+          value={p.annualRevenueUSD ?? ''}
+          onChange={(e) => setProfile({ annualRevenueUSD: num(e.target.value) as number })}
+        />
+      </Field>
+    </div>
+  );
+};
+
+const DocumentsStep: React.FC<{ onApplied: (patch: Partial<FormDraft['profile']>) => void }> = ({ onApplied }) => (
+  <div>
+    <p className="xf-lead">
+      Upload a pitch deck, business plan or company profile. Extracted details are shown for review before anything is
+      applied. You can skip this step.
+    </p>
+    <DocumentImport inForm onApplied={onApplied} />
+  </div>
+);
+
+const MarketsStep: React.FC<StepProps> = ({ draft, setDraft, setProfile }) => {
+  const toggleCountry = (code: string) =>
+    setDraft((d) => {
+      const selected = d.selectedCountries.includes(code)
+        ? d.selectedCountries.filter((c) => c !== code)
+        : [...d.selectedCountries, code];
+      const target = selected.includes(d.targetCountryCode) ? d.targetCountryCode : (selected[0] ?? d.targetCountryCode);
+      return { ...d, selectedCountries: selected, targetCountryCode: target };
+    });
+  const toggleObjective = (o: ExpansionObjective) =>
+    setDraft((d) => ({
+      ...d,
+      objectives: d.objectives.includes(o) ? d.objectives.filter((x) => x !== o) : [...d.objectives, o],
+    }));
+
+  return (
+    <div className="xf-stack">
+      <fieldset className="xf-set">
+        <legend className="xf-label">Countries to evaluate</legend>
+        <div className="xf-options">
+          {Object.values(COUNTRIES_DATA).map((c) => {
+            const on = draft.selectedCountries.includes(c.code);
+            return (
+              <label key={c.code} className={`xf-option${on ? ' is-on' : ''}`}>
+                <input type="checkbox" checked={on} onChange={() => toggleCountry(c.code)} />
+                <span className="xf-option__main">
+                  <span aria-hidden>{c.flag}</span> {c.name}
+                </span>
+                <span className="xf-option__meta">{c.region}</span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="xf-grid">
+        <Field label="Primary market">
+          <select
+            className="form-select"
+            value={draft.targetCountryCode}
+            onChange={(e) => setDraft((d) => ({ ...d, targetCountryCode: e.target.value }))}
+            disabled={draft.selectedCountries.length === 0}
+          >
+            {draft.selectedCountries.map((code) => (
+              <option key={code} value={code}>
+                {COUNTRIES_DATA[code]?.name ?? code}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Expansion timeline">
+          <select className="form-select" value={draft.profile.timeline} onChange={(e) => setProfile({ timeline: e.target.value })}>
+            {TIMELINES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      <fieldset className="xf-set">
+        <legend className="xf-label">Objectives</legend>
+        <div className="xf-chips">
+          {OBJECTIVES.map((o) => {
+            const on = draft.objectives.includes(o);
+            return (
+              <button key={o} type="button" className={`xf-chip${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => toggleObjective(o)}>
+                {on && <Check size={13} aria-hidden />} {o}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+    </div>
+  );
+};
+
+const WorkforceStep: React.FC<StepProps> = ({ draft, setDraft, setProfile }) => {
+  const market = draft.targetCountryCode || 'SG';
+  const benchmark = (role: RoleCategory, exp: Experience) => {
+    const bm = LabourService.getRoleBenchmark(market, role).monthlySalaryUSD;
+    const tier = exp === 'Entry' ? bm.entry : exp === 'Senior' ? bm.senior : bm.mid;
+    return Math.round((tier.min + tier.max) / 2);
+  };
+  const [role, setRole] = useState<RoleCategory>('Software / IT');
+  const [count, setCount] = useState(3);
+  const [exp, setExp] = useState<Experience>('Mid');
+  const [salary, setSalary] = useState(() => benchmark('Software / IT', 'Mid'));
+  const [pref, setPref] = useState<Preference>('Either');
+  const [mode, setMode] = useState<WorkMode>('Hybrid');
+  const [language, setLanguage] = useState('English');
+  const [qualification, setQualification] = useState('');
+
+  const add = () => {
+    const item: RoleRequirement = {
+      id: `wf-${Date.now()}`,
+      role,
+      count: Math.max(1, count),
+      experience: exp,
+      salaryExpectationMonthlyUSD: Math.max(0, salary),
+      preference: pref,
+      workMode: mode,
+      languageRequirement: language.trim() || 'English',
+      qualification: qualification.trim() || undefined,
+      languages: ['English'],
+    };
+    setDraft((d) => ({ ...d, workforce: [...d.workforce, item] }));
+    setQualification('');
+  };
+  const remove = (id: string) => setDraft((d) => ({ ...d, workforce: d.workforce.filter((w) => w.id !== id) }));
+  const total = draft.workforce.reduce((n, w) => n + w.count, 0);
+
+  return (
+    <div className="xf-stack">
+      {draft.workforce.length > 0 ? (
+        <div className="ds-table-wrap">
+          <table className="ds-table">
+            <caption className="xf-caption">
+              {total} staff in {draft.workforce.length} {draft.workforce.length === 1 ? 'role' : 'roles'}
+            </caption>
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th className="ds-num">Staff</th>
+                <th>Level</th>
+                <th className="ds-num">Salary / mo (USD)</th>
+                <th>Hiring</th>
+                <th>Work mode</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {draft.workforce.map((w) => (
+                <tr key={w.id}>
+                  <td className="ds-row-label">
+                    {w.role}
+                    {(w.qualification || w.languageRequirement) && (
+                      <span className="ds-row-meta">{[w.languageRequirement, w.qualification].filter(Boolean).join(' · ')}</span>
+                    )}
+                  </td>
+                  <td className="ds-num">{w.count}</td>
+                  <td>{w.experience}</td>
+                  <td className="ds-num">{w.salaryExpectationMonthlyUSD.toLocaleString()}</td>
+                  <td>{w.preference}</td>
+                  <td>{w.workMode}</td>
+                  <td>
+                    <IconAction label={`Remove ${w.role}`} icon={<Trash2 size={15} aria-hidden />} onClick={() => remove(w.id)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="xf-lead">No roles yet. Add the roles you plan to hire in the new market.</p>
       )}
 
-      {/* ============================================================ */}
-      {/* STEP 3: FACTORS & PRIORITIES (100% SUM VALIDATION)            */}
-      {/* ============================================================ */}
-      {step === 3 && (
-        <div className="argus-card">
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Expansion Decision Factors & Weights</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-              Define what matters most for your international expansion. These weights directly calculate your personalized Country Readiness Scores.
-            </p>
-          </div>
+      <fieldset className="xf-set">
+        <legend className="xf-label">Add a role</legend>
+        <div className="xf-grid xf-grid--4">
+          <Field label="Role">
+            <select
+              className="form-select"
+              value={role}
+              onChange={(e) => {
+                const r = e.target.value as RoleCategory;
+                setRole(r);
+                setSalary(benchmark(r, exp));
+              }}
+            >
+              {ROLE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Headcount">
+            <input className="form-input" type="number" min={1} max={500} value={count} onChange={(e) => setCount(parseInt(e.target.value) || 1)} />
+          </Field>
+          <Field label="Level">
+            <select
+              className="form-select"
+              value={exp}
+              onChange={(e) => {
+                const x = e.target.value as Experience;
+                setExp(x);
+                setSalary(benchmark(role, x));
+              }}
+            >
+              <option value="Entry">Entry (0–2 yrs)</option>
+              <option value="Mid">Mid (3–6 yrs)</option>
+              <option value="Senior">Senior (7+ yrs)</option>
+            </select>
+          </Field>
+          <Field label="Salary / month (USD)" hint={`Benchmark for ${COUNTRIES_DATA[market]?.name ?? market}`}>
+            <input className="form-input" type="number" min={0} step={250} value={salary} onChange={(e) => setSalary(parseInt(e.target.value) || 0)} />
+          </Field>
+          <Field label="Hiring">
+            <select className="form-select" value={pref} onChange={(e) => setPref(e.target.value as Preference)}>
+              <option value="Local employee">Local hire</option>
+              <option value="Foreign employee">Foreign hire (work pass)</option>
+              <option value="Either">Either</option>
+            </select>
+          </Field>
+          <Field label="Work mode">
+            <select className="form-select" value={mode} onChange={(e) => setMode(e.target.value as WorkMode)}>
+              <option value="On-site">On-site</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Remote">Remote</option>
+            </select>
+          </Field>
+          <Field label="Language">
+            <input className="form-input" value={language} onChange={(e) => setLanguage(e.target.value)} />
+          </Field>
+          <Field label="Qualification" optional>
+            <input className="form-input" value={qualification} onChange={(e) => setQualification(e.target.value)} />
+          </Field>
+        </div>
+        <button type="button" className="btn-secondary xf-add" onClick={add}>
+          Add role
+        </button>
+      </fieldset>
 
-          {/* Validation Alert */}
-          <div
-            style={{
-              padding: '14px 18px',
-              borderRadius: '8px',
-              marginBottom: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: weightsValidation.isValid ? 'var(--accent-green-bg)' : '#fef2f2',
-              border: weightsValidation.isValid ? '1px solid #a7f3d0' : '1px solid #fecaca',
-              color: weightsValidation.isValid ? 'var(--accent-green)' : '#dc2626',
-            }}
+      <div className="xf-grid">
+        <Field label="Physical goods or inventory">
+          <select
+            className="form-select"
+            value={draft.profile.hasPhysicalProducts ? 'yes' : 'no'}
+            onChange={(e) => setProfile({ hasPhysicalProducts: e.target.value === 'yes' })}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600 }}>
-              {weightsValidation.isValid ? <Check size={18} /> : <AlertTriangle size={18} />}
-              <span>{weightsValidation.message}</span>
-            </div>
-            <span className="text-mono" style={{ fontSize: '18px', fontWeight: 800 }}>
-              {weightsValidation.sum}% / 100%
-            </span>
-          </div>
+            <option value="no">No — digital or services only</option>
+            <option value="yes">Yes — needs warehousing, customs or shipping</option>
+          </select>
+        </Field>
+      </div>
+    </div>
+  );
+};
 
-          {/* Factor Sliders */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {FACTOR_CATEGORIES.map((cat) => {
-              const weightValue = factorWeights[cat.key];
-              return (
-                <div
-                  key={cat.key}
-                  style={{
-                    padding: '16px 20px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color)',
-                    backgroundColor: '#ffffff',
-                  }}
-                >
-                  <div className="flex-between" style={{ marginBottom: '8px' }}>
-                    <div>
-                      <strong style={{ fontSize: '15px' }}>{cat.name}</strong>
-                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        {cat.description}
-                      </p>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span className="text-mono" style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-blue)' }}>
-                        {weightValue}%
-                      </span>
-                    </div>
-                  </div>
+const BudgetStep: React.FC<StepProps> = ({ draft, setDraft, setProfile }) => {
+  const p = draft.profile;
+  const weights = FactorService.validateWeights(draft.factorWeights);
+  const usd = CurrencyService.convert(p.expansionBudgetHomeCurrency || 0, p.homeCurrency, 'USD');
 
-                  <input
-                    type="range"
-                    min="0"
-                    max="60"
-                    step="5"
-                    value={weightValue}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value) || 0;
-                      setFactorWeights({
-                        ...factorWeights,
-                        [cat.key]: val,
-                      });
-                    }}
-                    style={{ width: '100%', cursor: 'pointer' }}
-                  />
+  return (
+    <div className="xf-stack">
+      <div className="xf-grid">
+        <Field label="Home currency">
+          <select className="form-select" value={p.homeCurrency} onChange={(e) => setProfile({ homeCurrency: e.target.value as CurrencyCode })}>
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label={`Initial investment budget (${p.homeCurrency})`}
+          hint={p.homeCurrency !== 'USD' && usd > 0 ? `≈ ${CurrencyService.format(usd, 'USD')} at the latest ECB rate` : undefined}
+        >
+          <input
+            className="form-input"
+            type="number"
+            min={0}
+            step={10000}
+            value={p.expansionBudgetHomeCurrency || ''}
+            onChange={(e) => setProfile({ expansionBudgetHomeCurrency: parseFloat(e.target.value) || 0 })}
+          />
+        </Field>
+        <Field label={`Monthly operating budget (${p.homeCurrency})`} optional>
+          <input
+            className="form-input"
+            type="number"
+            min={0}
+            step={1000}
+            value={p.monthlyOperatingBudgetHomeCurrency ?? ''}
+            onChange={(e) => setProfile({ monthlyOperatingBudgetHomeCurrency: num(e.target.value) })}
+          />
+        </Field>
+        <Field label="Financial constraints" optional wide>
+          <textarea
+            className="form-input xf-textarea"
+            rows={2}
+            maxLength={500}
+            placeholder="e.g. funding tranche released after month 6"
+            value={p.financialConstraints ?? ''}
+            onChange={(e) => setProfile({ financialConstraints: e.target.value })}
+          />
+        </Field>
+      </div>
 
-                  {/* Sub-factors checklist */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
-                    {cat.subFactors.map((sub) => (
-                      <span
-                        key={sub.id}
-                        style={{
-                          fontSize: '11px',
-                          padding: '3px 8px',
-                          backgroundColor: '#f1f5f9',
-                          borderRadius: '4px',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        • {sub.name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div style={{ marginTop: '16px', textAlign: 'right' }}>
+      <fieldset className="xf-set">
+        <legend className="xf-label">Priorities</legend>
+        <p className={`xf-weights-status ${weights.isValid ? 'ds-pos' : 'ds-warn'}`} aria-live="polite">
+          {weights.sum}% of 100%
+          {!weights.isValid && (
             <button
               type="button"
-              className="btn-secondary btn-sm"
-              onClick={() => setFactorWeights(FactorService.normalizeWeights(factorWeights))}
+              className="ds-link"
+              onClick={() => setDraft((d) => ({ ...d, factorWeights: FactorService.normalizeWeights(d.factorWeights) }))}
             >
-              Auto-Balance to 100%
+              Balance to 100%
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* STEP 4: BUDGET & FX CONVERSION PREVIEW                       */}
-      {/* ============================================================ */}
-      {step === 4 && (
-        <div className="argus-card">
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Expansion Budget & Home Currency</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-              Set your committed capital. ARGUS converts this into local target country currencies and runs budget sufficiency tests.
-            </p>
-          </div>
-
-          <div className="grid-2" style={{ gap: '20px', marginBottom: '24px' }}>
-            <div className="form-group">
-              <label className="form-label">Home Currency</label>
-              <select
-                className="form-select"
-                value={profile.homeCurrency}
-                onChange={(e) => setProfile({ ...profile, homeCurrency: e.target.value as CurrencyCode })}
-              >
-                <option value="INR">INR (₹ Indian Rupee)</option>
-                <option value="USD">USD ($ US Dollar)</option>
-                <option value="EUR">EUR (€ Euro)</option>
-                <option value="GBP">GBP (£ British Pound)</option>
-                <option value="SGD">SGD (S$ Singapore Dollar)</option>
-                <option value="AED">AED (AED UAE Dirham)</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">
-                Total Expansion Capital ({profile.homeCurrency})
-              </label>
+          )}
+        </p>
+        <ul className="xf-weights">
+          {FACTOR_CATEGORIES.map((cat) => (
+            <li key={cat.key}>
+              <label htmlFor={`w-${cat.key}`}>{cat.name}</label>
               <input
-                type="number"
-                step="10000"
-                className="form-input"
-                value={profile.expansionBudgetHomeCurrency}
+                id={`w-${cat.key}`}
+                type="range"
+                min={0}
+                max={60}
+                step={5}
+                value={draft.factorWeights[cat.key]}
                 onChange={(e) =>
-                  setProfile({
-                    ...profile,
-                    expansionBudgetHomeCurrency: parseFloat(e.target.value) || 0,
-                  })
+                  setDraft((d) => ({ ...d, factorWeights: { ...d.factorWeights, [cat.key]: parseInt(e.target.value) || 0 } }))
                 }
               />
-            </div>
-          </div>
+              <span className="ds-num">{draft.factorWeights[cat.key]}%</span>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+    </div>
+  );
+};
 
-          {/* Dynamic FX Conversion Preview */}
-          <div
-            style={{
-              backgroundColor: 'var(--accent-blue-light)',
-              border: '1px solid var(--accent-blue-border)',
-              borderRadius: 'var(--radius-md)',
-              padding: '20px',
-            }}
-          >
-            <div className="flex-between" style={{ marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                LIVE TARGET CURRENCY EQUIVALENTS (EUROPEAN CENTRAL BANK BENCHMARK)
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                Rate Date: <strong>{CurrencyService.getFxMetadata().date}</strong> • Base: <strong>{profile.homeCurrency}</strong>
-              </div>
-            </div>
+/* ------------------------------------------------------------- completion -- */
 
-            <div className="grid-4" style={{ gap: '12px' }}>
-              {/* USD Card */}
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>USD Equivalent (Base)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="text-mono">
-                  {CurrencyService.format(
-                    CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'USD'),
-                    'USD'
-                  )}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'USD')).toFixed(5)} USD
-                </div>
-              </div>
-
-              {/* SGD Card */}
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Singapore Dollar (SGD)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-blue)', marginTop: '2px' }} className="text-mono">
-                  {CurrencyService.format(
-                    CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'SGD'),
-                    'SGD'
-                  )}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'SGD')).toFixed(5)} SGD
-                </div>
-              </div>
-
-              {/* AED Card */}
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>UAE Dirham (AED)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-green)', marginTop: '2px' }} className="text-mono">
-                  {CurrencyService.format(
-                    CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'AED'),
-                    'AED'
-                  )}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'AED')).toFixed(5)} AED (Pegged)
-                </div>
-              </div>
-
-              {/* EUR Card */}
-              <div style={{ background: '#ffffff', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Euro (EUR)</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: '#6366f1', marginTop: '2px' }} className="text-mono">
-                  {CurrencyService.format(
-                    CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'EUR'),
-                    'EUR'
-                  )}
-                </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Rate: 1 {profile.homeCurrency} = {(CurrencyService.convert(1, profile.homeCurrency, 'EUR')).toFixed(5)} EUR
-                </div>
-              </div>
-            </div>
-
-            {/* Disclaimer Note */}
-            <div style={{ marginTop: '12px', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Info size={13} style={{ flexShrink: 0 }} />
-              <span>
-                <strong>Planning Reference Only:</strong> {CurrencyService.getFxMetadata().disclaimer} Sourced from {CurrencyService.getFxMetadata().source}.
-              </span>
-            </div>
-          </div>
+const CompletionState: React.FC<{ result: Completion; onOpenAnalysis: () => void; onEdit: () => void }> = ({
+  result,
+  onOpenAnalysis,
+  onEdit,
+}) => {
+  const { plan, risk, riskError } = result;
+  const target = COUNTRIES_DATA[plan.targetCountryCode]?.name ?? plan.targetCountryCode;
+  const staff = plan.workforce.reduce((n, w) => n + w.count, 0);
+  return (
+    <div className="xf xf--done">
+      <p className="xf-count">Expansion inputs</p>
+      <h1 className="xf-title">
+        <Check size={22} aria-hidden className="ds-pos" /> Submitted
+      </h1>
+      <dl className="ds-defs xf-summary">
+        <div>
+          <dt>Company</dt>
+          <dd>{plan.profile.name}</dd>
         </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* STEP 5: REVIEW & GENERATE                                    */}
-      {/* ============================================================ */}
-      {step === 5 && (
-        <div className="argus-card">
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Confirm Your Expansion Parameters</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-              ARGUS is ready to execute personalized scoring, compute initial setup + recurring operating costs, and cross-reference official regulatory documents.
-            </p>
-          </div>
-
-          <div className="grid-2" style={{ gap: '20px', marginBottom: '24px' }}>
-            <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                COMPANY & EXPANSION PROFILE
-              </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '4px' }}>{profile.name}</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                {profile.industry} • {profile.businessModel} • Headquartered in {profile.currentCountry}
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                Target timeline: <strong>{profile.timeline}</strong>
-              </div>
-            </div>
-
-            <div style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                STAFFING & CAPITAL COMMITMENT
-              </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '4px' }}>
-                {totalEmployeesPlanned} Employees across {workforce.length} Roles
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                Budget: {CurrencyService.format(profile.expansionBudgetHomeCurrency, profile.homeCurrency)} (≈ $
-                {CurrencyService.convert(profile.expansionBudgetHomeCurrency, profile.homeCurrency, 'USD').toLocaleString()} USD)
-              </div>
-            </div>
-          </div>
-
-          {/* Workforce Summary Pill Bar */}
-          <div style={{ marginBottom: '24px' }}>
-            <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>Configured Roles:</h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {workforce.map((w) => (
-                <span key={w.id} className="tag-chip score-high" style={{ padding: '6px 12px', fontSize: '12px' }}>
-                  <strong>{w.role}</strong> ({w.count} • {w.experience} • {w.preference})
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: '16px',
-              backgroundColor: 'var(--accent-blue-light)',
-              border: '1px solid var(--accent-blue-border)',
-              borderRadius: '8px',
-              fontSize: '13px',
-              color: 'var(--accent-blue)',
-            }}
-          >
-            <strong>Note on Official Data:</strong> Statutory fees (e.g. ACRA S$315 incorporation, MOM EP filings) are cited from official registries. Operational cost estimates and benchmark salaries are derived from regional economic datasets.
-          </div>
+        <div>
+          <dt>Primary market</dt>
+          <dd>
+            {target}
+            {plan.selectedCountries.length > 1 && ` · ${plan.selectedCountries.length} countries to compare`}
+          </dd>
         </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* WIZARD NAVIGATION CONTROLS                                   */}
-      {/* ============================================================ */}
-      <div className="flex-between" style={{ marginTop: '24px' }}>
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={step === 1}
-          onClick={() => setStep(step - 1)}
-          style={{ opacity: step === 1 ? 0.5 : 1 }}
-        >
-          <ArrowLeft size={16} /> Previous
+        <div>
+          <dt>Workforce</dt>
+          <dd>
+            {staff} staff in {plan.workforce.length} {plan.workforce.length === 1 ? 'role' : 'roles'}
+          </dd>
+        </div>
+        <div>
+          <dt>Initial budget</dt>
+          <dd>{CurrencyService.format(plan.profile.expansionBudgetHomeCurrency, plan.profile.homeCurrency, true)}</dd>
+        </div>
+        <div>
+          <dt>Risk assessment</dt>
+          <dd>
+            {risk ? (
+              <>
+                Generated for {target}: {risk.overall_score ?? '—'} / 100{risk.overall_band ? ` (${risk.overall_band})` : ''}
+              </>
+            ) : (
+              <span className="ds-warn">Not generated: {riskError}. You can run it from Analysis → Risk assessment.</span>
+            )}
+          </dd>
+        </div>
+      </dl>
+      <div className="xf-nav xf-nav--done">
+        <button type="button" className="xf-exit" onClick={onEdit}>
+          Edit inputs
         </button>
-
-        {step < 5 ? (
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => {
-              if (step === 3 && !weightsValidation.isValid) {
-                alert('Please ensure your factor weights total exactly 100% before proceeding, or click "Auto-Balance to 100%".');
-                return;
-              }
-              setStep(step + 1);
-            }}
-          >
-            Next Step <ArrowRight size={16} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ backgroundColor: 'var(--accent-green)', padding: '12px 24px' }}
-            onClick={handleFinish}
-          >
-            <Sparkles size={16} /> GENERATE EXPANSION PLAN & ANALYSIS <Check size={16} />
-          </button>
-        )}
+        <button type="button" className="btn-primary" onClick={onOpenAnalysis}>
+          Open analysis <ArrowRight size={14} aria-hidden />
+        </button>
       </div>
     </div>
   );

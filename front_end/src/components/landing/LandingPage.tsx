@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ExpansionEntry } from './ExpansionEntry';
 import {
   Globe,
   GitCompare,
@@ -512,79 +513,9 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* =========================================================================
-          SECTION D: EXPANSION WORKFLOW TIMELINE
+          SECTION D: ENTRY INTO THE EXPANSION FORM
           ========================================================================= */}
-      <section className="gtai-section bg-light">
-        <div className="section-container">
-          <div className="section-header-editorial">
-            <div className="section-super">METHODOLOGY</div>
-            <h2 className="section-title">The 5-Step Expansion Strategy Process</h2>
-            <p className="section-desc">
-              From company intake to board-ready execution roadmaps. How ARGUS AI guides decisions.
-            </p>
-          </div>
-
-          <div className="workflow-steps-container">
-            <div className="workflow-step-item">
-              <div className="step-number-badge">1</div>
-              <div className="step-content">
-                <h4 className="step-title">Enter Business Profile</h4>
-                <p className="step-desc">
-                  Input company domain, current team scale, domestic revenue, and expansion budget.
-                </p>
-              </div>
-            </div>
-
-            <div className="workflow-step-connector" />
-
-            <div className="workflow-step-item">
-              <div className="step-number-badge">2</div>
-              <div className="step-content">
-                <h4 className="step-title">Select Target Markets</h4>
-                <p className="step-desc">
-                  Select candidate jurisdictions across Asia-Pacific, Middle East, and Europe.
-                </p>
-              </div>
-            </div>
-
-            <div className="workflow-step-connector" />
-
-            <div className="workflow-step-item">
-              <div className="step-number-badge">3</div>
-              <div className="step-content">
-                <h4 className="step-title">Evaluate Rules & Costs</h4>
-                <p className="step-desc">
-                  RAG analyzes legal constraints, entity types, minimum capitals, and staffing budgets.
-                </p>
-              </div>
-            </div>
-
-            <div className="workflow-step-connector" />
-
-            <div className="workflow-step-item">
-              <div className="step-number-badge">4</div>
-              <div className="step-content">
-                <h4 className="step-title">Compare & Benchmark</h4>
-                <p className="step-desc">
-                  Side-by-side readiness scoring combined with live World Bank macroeconomic data.
-                </p>
-              </div>
-            </div>
-
-            <div className="workflow-step-connector" />
-
-            <div className="workflow-step-item">
-              <div className="step-number-badge">5</div>
-              <div className="step-content">
-                <h4 className="step-title">Generate Roadmap</h4>
-                <p className="step-desc">
-                  Export milestone schedules, document checklists, and board presentation decks.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ExpansionEntry />
 
       {/* =========================================================================
           SECTION E: LIVE INTELLIGENCE PREVIEW (Free APIs Status)

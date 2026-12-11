@@ -1,0 +1,141 @@
+/* Overview page specifics (shared patterns live in styles/enterprise.css). */
+
+.ov-summary {
+  margin-bottom: 36px;
+}
+
+.ov-country {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ds-ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ov-country:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.ov-lead {
+  margin-left: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ds-accent);
+}
+
+
+.ov-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0 48px;
+  border-top: 1px solid var(--ds-rule);
+}
+
+.ov-split > .ds-section {
+  border-top: 0;
+  padding-top: 28px;
+}
+
+.ov-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ov-bars li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 8px 0;
+  font-size: 13.5px;
+  color: var(--ds-ink-2);
+}
+
+.ov-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--ds-rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ov-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ds-accent);
+}
+
+.ov-reg-country {
+  width: 200px;
+  white-space: nowrap;
+}
+
+.ov-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.ov-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--ds-muted);
+}
+
+.ov-phases li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-phase-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--ds-rule-strong);
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-phases li.is-current {
+  color: var(--ds-ink);
+  font-weight: 500;
+}
+
+.ov-phases li.is-current .ov-phase-n {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent);
+  color: #fff;
+}
+
+@media (max-width: 1100px) {
+  .ov-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ov-split > .ds-section + .ds-section {
+    border-top: 1px solid var(--ds-rule);
+  }
+}
+
+@media (max-width: 760px) {
+  .ds-metric {
+    padding: 0 16px;
+  }
+
+  .ds-metric__value {
+    font-size: 22px;
+  }
+}

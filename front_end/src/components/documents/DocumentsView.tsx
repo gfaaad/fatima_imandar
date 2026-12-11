@@ -3,6 +3,9 @@ import { usePlan } from '../../context/PlanContext';
 import { ApiService, isPersistedId, type UploadedDocumentResponse } from '../../services/apiService';
 import type { StartupProfile } from '../../types';
 import { ErrorNote } from '../common/PlanRequired';
+import { Upload } from 'lucide-react';
+import { PageHeader, Section } from '../ui/primitives';
+import './documents.css';
 
 const LABELS: Record<string, string> = {
   company_name: 'Company name',
@@ -27,7 +30,17 @@ const APPLY: Record<string, (v: unknown) => Partial<StartupProfile> | null> = {
 
 const show = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v));
 
-export const DocumentsView: React.FC = () => {
+/**
+ * Upload a document, review the fields extracted from it, and apply the chosen
+ * ones to the company profile. Used on the Documents page and as the optional
+ * step of the expansion form.
+ */
+export const DocumentImport: React.FC<{
+  /** Called with the profile fields that were applied, so a form can show them. */
+  onApplied?: (patch: Partial<StartupProfile>) => void;
+  /** Inside the expansion form: the upload is secondary to Continue. */
+  inForm?: boolean;
+}> = ({ onApplied, inForm = false }) => {
   const { activePlan, updatePlan } = usePlan();
   const [doc, setDoc] = useState<UploadedDocumentResponse | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -59,6 +72,7 @@ export const DocumentsView: React.FC = () => {
     if (decision === 'applied') {
       const patch = Object.entries(accepted).reduce<Partial<StartupProfile>>((acc, [k, v]) => ({ ...acc, ...(APPLY[k](v) ?? {}) }), {});
       updatePlan({ profile: { ...activePlan.profile, ...patch } });
+      onApplied?.(patch);
     }
     try {
       if (doc.persisted && doc.id) await ApiService.reviewDocument(doc.id, decision, decision === 'applied' ? accepted : {});
@@ -73,61 +87,114 @@ export const DocumentsView: React.FC = () => {
 
   return (
     <div>
-      <h1 style={{ fontSize: 24, fontWeight: 800 }}>Document intelligence</h1>
-      <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
-        Upload a pitch deck, business plan or company profile (PDF, DOCX or TXT). ARGUS proposes plan fields, each with the
-        exact passage it came from. Nothing changes until you review and apply it.
-      </p>
-      <div className="argus-card" style={{ marginBottom: 16 }}>
-        <input type="file" accept=".pdf,.docx,.txt" aria-label="Upload document" disabled={busy}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
-        {busy && <p style={{ fontSize: 13, marginTop: 8 }}>Extracting…</p>}
+      <div className="doc-upload">
+        <label className={`${inForm ? 'btn-secondary' : 'btn-primary'} doc-pick${busy ? ' is-busy' : ''}`}>
+          <Upload size={14} aria-hidden />
+          {busy ? 'Extracting…' : 'Choose document'}
+          <input
+            type="file"
+            accept=".pdf,.docx,.txt"
+            aria-label="Upload document"
+            className="doc-file"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void upload(f);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        <span className="ds-faint">PDF, DOCX or TXT</span>
       </div>
+
       <ErrorNote error={error} />
-      {done && <div className="argus-card" role="status" style={{ marginBottom: 16, fontSize: 13 }}>{done}</div>}
+      {done && (
+        <p className="ds-note ds-pos" role="status">
+          {done}
+        </p>
+      )}
       {doc && (
-        <div className="argus-card">
-          <h3 style={{ fontSize: 15, fontWeight: 700 }}>{doc.filename}</h3>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            {doc.extraction_method ?? '—'}{doc.page_count ? ` · ${doc.page_count} pages` : ''} ·{' '}
-            {doc.extraction?.model ? `AI: ${doc.extraction.model} + patterns` : 'pattern matching only (AI unavailable)'} ·{' '}
-            {doc.persisted ? 'stored in workspace' : 'preview only, not stored'}
-          </p>
-          {doc.extraction?.warning && <p style={{ fontSize: 13, color: 'var(--accent-orange, #b45309)' }}>{doc.extraction.warning}</p>}
-          {doc.error && <p style={{ fontSize: 13 }}>{doc.error}</p>}
+        <Section
+          title={doc.filename}
+          info={
+            <p>
+              {doc.extraction_method ?? '—'}
+              {doc.page_count ? ` · ${doc.page_count} pages` : ''} ·{' '}
+              {doc.extraction?.model ? `AI: ${doc.extraction.model} + patterns` : 'pattern matching only (AI unavailable)'} ·{' '}
+              {doc.persisted ? 'stored in workspace' : 'preview only, not stored'}
+            </p>
+          }
+          actions={
+            <>
+              <button className="btn-secondary" onClick={() => decide('rejected')}>
+                Reject all
+              </button>
+              <button className="btn-primary" disabled={!Object.values(selected).some(Boolean)} onClick={() => decide('applied')}>
+                Apply selected
+              </button>
+            </>
+          }
+        >
+          {doc.extraction?.warning && <p className="ds-note">{doc.extraction.warning}</p>}
+          {doc.error && <p className="ds-note ds-note--error">{doc.error}</p>}
           {Object.keys(fields).length === 0 ? (
-            <p style={{ fontSize: 13, marginTop: 8 }}>No plan fields were found that the document states explicitly.</p>
+            <p className="ds-body">No plan fields were found that the document states explicitly.</p>
           ) : (
-            <table style={{ width: '100%', fontSize: 13, marginTop: 8, borderCollapse: 'collapse' }}>
-              <thead><tr style={{ textAlign: 'left' }}><th>Apply</th><th>Field</th><th>Proposed value</th><th>Evidence (verbatim)</th></tr></thead>
-              <tbody>
-                {Object.entries(fields).map(([k, f]) => (
-                  <tr key={k} style={{ borderTop: '1px solid var(--border-color)' }}>
-                    <td>
-                      {APPLY[k] ? (
-                        <input type="checkbox" aria-label={`Apply ${LABELS[k] ?? k}`} checked={!!selected[k]}
-                          onChange={(e) => setSelected({ ...selected, [k]: e.target.checked })} />
-                      ) : <span title="Reference only" style={{ color: 'var(--text-muted)' }}>—</span>}
-                    </td>
-                    <td>{LABELS[k] ?? k}</td>
-                    <td>{show(f.value)}</td>
-                    <td style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>“{f.quote}” <span style={{ fontStyle: 'normal', fontSize: 11 }}>({f.method})</span></td>
+            <div className="ds-table-wrap">
+              <table className="ds-table">
+                <thead>
+                  <tr>
+                    <th>Apply</th>
+                    <th>Field</th>
+                    <th>Proposed value</th>
+                    <th>Evidence (verbatim)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {Object.entries(fields).map(([k, f]) => (
+                    <tr key={k}>
+                      <td>
+                        {APPLY[k] ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Apply ${LABELS[k] ?? k}`}
+                            checked={!!selected[k]}
+                            onChange={(e) => setSelected({ ...selected, [k]: e.target.checked })}
+                          />
+                        ) : (
+                          <span className="ds-faint" data-tip="Reference only">—</span>
+                        )}
+                      </td>
+                      <td className="ds-row-label">{LABELS[k] ?? k}</td>
+                      <td>{show(f.value)}</td>
+                      <td>
+                        <q className="doc-quote">{f.quote}</q>
+                        <span className="ds-row-meta">{f.method}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {doc.extraction?.unsupported_discarded?.length ? (
-            <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
-              Discarded (quote not found in the document): {doc.extraction.unsupported_discarded.map((k) => LABELS[k] ?? k).join(', ')}
+            <p className="ds-faint" style={{ marginTop: 8 }}>
+              Discarded (quote not found in the document):{' '}
+              {doc.extraction.unsupported_discarded.map((k) => LABELS[k] ?? k).join(', ')}
             </p>
           ) : null}
-          <div className="flex-gap-2" style={{ marginTop: 12 }}>
-            <button className="btn-primary" disabled={!Object.values(selected).some(Boolean)} onClick={() => decide('applied')}>Apply selected</button>
-            <button className="btn-secondary" onClick={() => decide('rejected')}>Reject all</button>
-          </div>
-        </div>
+        </Section>
       )}
     </div>
   );
 };
+
+export const DocumentsView: React.FC = () => (
+  <div>
+    <PageHeader
+      title="Import documents"
+      subtitle="Upload a pitch deck, business plan or company profile. ARGUS proposes profile fields with the passage each came from; nothing changes until you apply it."
+    />
+    <DocumentImport />
+  </div>
+);

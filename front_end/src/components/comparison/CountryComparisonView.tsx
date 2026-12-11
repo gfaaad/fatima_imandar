@@ -5,7 +5,9 @@ import { ScoringEngine } from '../../services/scoringEngine';
 import { CostCalculatorService } from '../../services/costCalculator';
 import { CurrencyService } from '../../services/currencyService';
 import { ApiError, apiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
-import { Globe, Info, Brain, AlertTriangle, Sparkles } from 'lucide-react';
+import { Info, AlertTriangle } from 'lucide-react';
+import { InfoTip, PageHeader } from '../ui/primitives';
+import './countryComparison.css';
 
 export const CountryComparisonView: React.FC = () => {
   const { activePlan, currency } = usePlan();
@@ -104,509 +106,153 @@ export const CountryComparisonView: React.FC = () => {
   }, [loadEconomicComparison, loadMlPredictions]);
 
 
+  const firstYear = (c: (typeof countries)[number]) =>
+    CurrencyService.format(
+      CurrencyService.convert(CostCalculatorService.calculatePlanCosts(activePlan, c).firstYearTotalUSD, 'USD', currency),
+      currency,
+      true,
+    );
+
+  /** A World Bank indicator cell: value, with the reporting year as metadata. */
+  const indicator = (code: string, key: string) => {
+    if (isLoadingEconomic) return <span className="ds-faint">Loading…</span>;
+    const item = economicData[code]?.indicators?.[key];
+    return (
+      <>
+        <span className="ds-num">{item?.formatted_value || '—'}</span>
+        {item?.year && <span className="ds-row-meta">{item.year}</span>}
+      </>
+    );
+  };
+
+  const cols = countries.length + 1;
+  const group = (label: string) => (
+    <tr className="ds-group">
+      <td colSpan={cols}>{label}</td>
+    </tr>
+  );
+  const row = (label: React.ReactNode, meta: React.ReactNode, cell: (c: (typeof countries)[number]) => React.ReactNode) => (
+    <tr>
+      <td>
+        <span className="ds-row-label">{label}</span>
+        {meta && <span className="ds-row-meta">{meta}</span>}
+      </td>
+      {countries.map((c) => (
+        <td key={c.code} className={c.code === topCode ? 'is-lead' : undefined}>
+          {cell(c)}
+        </td>
+      ))}
+    </tr>
+  );
+  const topRule = Math.max(...countries.map((c) => ScoringEngine.calculateCountryScore(activePlan, c).readinessScore));
+
   return (
     <div>
-      <div style={{ marginBottom: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-navy)' }}>
-              Side-by-Side Country Comparison Engine
-            </h1>
-            <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-              Comprehensive side-by-side metric comparison combining ARGUS expansion model fits with real-world World Bank macroeconomic benchmarks.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '6px 12px',
-                backgroundColor: '#eff6ff',
-                color: 'var(--color-primary-blue)',
-                borderRadius: '6px',
-                border: '1px solid #bfdbfe',
-              }}
-            >
-              <Globe size={14} />
-              <span>World Bank Indicators Integrated</span>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '6px 12px',
-                backgroundColor: '#f5f3ff',
-                color: '#6d28d9',
-                borderRadius: '6px',
-                border: '1px solid #ddd6fe',
-              }}
-            >
-              <Brain size={14} />
-              <span>ML Surrogate Regressor Active</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Methodological Disclosure Alert */}
-      <div
-        style={{
-          padding: '12px 16px',
-          borderRadius: '8px',
-          backgroundColor: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '12px',
-        }}
-      >
-        <Sparkles size={18} style={{ color: '#6d28d9', flexShrink: 0, marginTop: '2px' }} />
-        <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>
-          <strong style={{ color: '#1e293b' }}>Dual Scoring Architecture:</strong> ARGUS computes both an exact{' '}
-          <strong>Rule-Based Readiness Score</strong> (derived from statutory parameters and cost formulas) and an{' '}
-          <strong>ML-Predicted Surrogate Score</strong> (trained via HistGradientBoostingRegressor on 15 macroeconomic & firmographic attributes). The ML model approximates the deterministic engine to provide continuous sensitivity and fast multi-factor scoring.
-        </div>
-      </div>
+      <PageHeader
+        title="Country comparison"
+        actions={
+          <InfoTip label="About the scores" align="end">
+            <strong>Rule-based readiness</strong> is the deterministic six-pillar score computed from statutory
+            parameters and cost formulas. <strong>ML estimate</strong> is a HistGradientBoostingRegressor surrogate
+            trained on 15 macroeconomic and firmographic attributes; Δ is its difference from the rule-based score.
+            Macroeconomic indicators come live from the World Bank Development Indicators API (latest reported year);
+            currency conversion uses ECB reference rates.
+          </InfoTip>
+        }
+      />
 
       {economicError && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: '6px',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
-            color: '#92400e',
-            fontSize: '12px',
-            marginBottom: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Info size={16} style={{ flexShrink: 0 }} />
-            <span>{economicError}</span>
-          </div>
-          <button
-            onClick={() => loadEconomicComparison()}
-            style={{
-              padding: '4px 10px',
-              fontSize: '11px',
-              fontWeight: 700,
-              backgroundColor: '#ffffff',
-              border: '1px solid #d97706',
-              color: '#b45309',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            Retry Live Data
-          </button>
-        </div>
+        <p className="ds-note" role="status">
+          <Info size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            {economicError}{' '}
+            <button type="button" className="ds-link" onClick={() => loadEconomicComparison()}>
+              Retry
+            </button>
+          </span>
+        </p>
       )}
-
       {mlError && (
-        <div
-          style={{
-            padding: '10px 14px',
-            borderRadius: '6px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            fontSize: '12px',
-            marginBottom: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <AlertTriangle size={16} />
+        <p className="ds-note" role="status">
+          <AlertTriangle size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
           <span>{mlError}</span>
-        </div>
+        </p>
       )}
 
-      <div className="argus-card" style={{ overflowX: 'auto', backgroundColor: '#FFFFFF', padding: '0px' }}>
-        <table className="argus-table">
+      <div className="ds-table-wrap">
+        <table className="ds-table cmp-table">
           <thead>
             <tr>
-              <th style={{ minWidth: '190px' }}>Metric / Destination</th>
-              {countries.map((c) => {
-                const isTop = c.code === topCode;
-                return (
-                  <th
-                    key={c.code}
-                    style={{
-                      minWidth: '200px',
-                      backgroundColor: isTop ? 'rgba(0, 62, 143, 0.08)' : '#F8FAFC',
-                      borderBottom: isTop ? '2px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                    }}
-                  >
-                    <div className="flex-gap-2" style={{ marginBottom: '4px' }}>
-                      <span style={{ fontSize: '20px' }}>{c.flag}</span>
-                      <span style={{ fontSize: '15px', color: 'var(--color-dark-navy)', fontWeight: 800 }}>{c.name}</span>
-                    </div>
-                    {isTop && (
-                      <span className="tag-chip" style={{ backgroundColor: 'var(--color-primary-blue)', color: '#ffffff', fontSize: '10px' }}>
-                        TOP FIT FOR {activePlan.profile.industry.toUpperCase()}
-                      </span>
-                    )}
-                  </th>
-                );
-              })}
+              <th style={{ minWidth: 200 }}>Metric</th>
+              {countries.map((c) => (
+                <th key={c.code} className={c.code === topCode ? 'is-lead' : undefined} style={{ minWidth: 180 }}>
+                  <span className="cmp-country">
+                    <span aria-hidden>{c.flag}</span> {c.name}
+                  </span>
+                  {c.code === topCode && <span className="ds-lead-tag">Best fit for {activePlan.profile.industry}</span>}
+                </th>
+              ))}
             </tr>
           </thead>
-
           <tbody>
-            {/* Section: ARGUS Expansion Metrics */}
-            <tr style={{ backgroundColor: '#f1f5f9' }}>
-              <td colSpan={countries.length + 1} style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-dark-navy)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                ARGUS STRATEGIC FIT & READINESS SCORING
-              </td>
-            </tr>
-
-            {/* 1. Rule-Based Readiness Score Row */}
-            <tr>
-              <td>
-                <div style={{ fontWeight: 800 }}>Rule-Based Readiness Score</div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Deterministic 6-Pillar Formula (Teacher)</div>
-              </td>
-              {countries.map((c) => {
-                const scoreObj = ScoringEngine.calculateCountryScore(activePlan, c);
-                return (
-                  <td key={c.code}>
-                    <span className={`score-badge ${scoreObj.readinessScore >= 80 ? 'score-high' : 'score-medium'}`}>
-                      {scoreObj.readinessScore} / 100
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-
-            {/* 2. ML Predicted Readiness Score Row */}
-            <tr style={{ backgroundColor: '#faf5ff' }}>
-              <td>
-                <div style={{ fontWeight: 800, color: '#6d28d9', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Brain size={14} />
-                  <span>ML Predicted Readiness Score</span>
-                </div>
-                <div style={{ fontSize: '10px', color: '#7c3aed' }}>
-                  Surrogate Regressor (v1.0.0)
-                </div>
-              </td>
-              {countries.map((c) => {
-                const pred = mlPredictions[c.code];
-                if (isLoadingMl) {
-                  return (
-                    <td key={c.code} style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                      Computing ML inference...
-                    </td>
-                  );
-                }
-                if (!pred) {
-                  return (
-                    <td key={c.code} style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                      Surrogate estimate offline
-                    </td>
-                  );
-                }
-
-                const delta = pred.score_delta;
-                const deltaColor = Math.abs(delta) < 2 ? '#16a34a' : delta > 0 ? '#2563eb' : '#d97706';
-
-                return (
-                  <td key={c.code}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span
-                        style={{
-                          fontWeight: 800,
-                          fontSize: '14px',
-                          color: '#5b21b6',
-                          backgroundColor: '#ede9fe',
-                          padding: '4px 8px',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        {pred.ml_readiness_score.toFixed(1)} / 100
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          color: deltaColor,
-                          backgroundColor: '#ffffff',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          border: `1px solid ${deltaColor}40`,
-                        }}
-                        title={`Delta from rule-based score: ${delta > 0 ? '+' : ''}${delta.toFixed(2)} pts`}
-                      >
-                        Δ {delta > 0 ? '+' : ''}{delta.toFixed(1)} pts
-                      </span>
-                    </div>
-
-                    {pred.data_quality_warnings && pred.data_quality_warnings.length > 0 && (
-                      <div
-                        style={{
-                          marginTop: '4px',
-                          fontSize: '9px',
-                          color: '#b45309',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                        }}
-                        title={pred.data_quality_warnings.join(' ')}
-                      >
-                        <AlertTriangle size={10} />
-                        <span>Quality advisory</span>
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-
-
-            {/* Est 1st Year Cost */}
-            <tr>
-              <td><strong>Est. 1st Year Cost ({currency})</strong></td>
-              {countries.map((c) => {
-                const costs = CostCalculatorService.calculatePlanCosts(activePlan, c);
-                const formatted = CurrencyService.format(
-                  CurrencyService.convert(costs.firstYearTotalUSD, 'USD', currency),
-                  currency,
-                  true
-                );
-                return <td key={c.code} className="text-mono" style={{ fontWeight: 700 }}>{formatted}</td>;
-              })}
-            </tr>
-
-            {/* Corporate Tax Rate */}
-            <tr>
-              <td><strong>Corporate Tax Rate</strong></td>
-              {countries.map((c) => (
-                <td key={c.code} style={{ fontWeight: 700, color: c.corporateTaxRate <= 17 ? 'var(--color-primary-blue)' : 'var(--text-primary)' }}>
-                  {c.corporateTaxRate}%
-                </td>
-              ))}
-            </tr>
-
-            {/* Foreign Ownership */}
-            <tr>
-              <td><strong>Foreign Ownership</strong></td>
-              {countries.map((c) => (
-                <td key={c.code} style={{ fontSize: '12px' }}>{c.foreignOwnership}</td>
-              ))}
-            </tr>
-
-            {/* Setup Complexity */}
-            <tr>
-              <td><strong>Business Setup Complexity</strong></td>
-              {countries.map((c) => (
-                <td key={c.code}>
-                  <span className={`tag-chip ${c.businessSetupComplexity === 'Low' ? 'score-high' : ''}`}>
-                    {c.businessSetupComplexity}
+            {group('ARGUS strategic fit & readiness')}
+            {row('Readiness score', 'Rule-based, six pillars', (c) => {
+              const score = ScoringEngine.calculateCountryScore(activePlan, c).readinessScore;
+              return (
+                <span className={`ds-num cmp-score${score === topRule ? ' is-top' : ''}`}>
+                  {score} <span className="ds-faint">/ 100</span>
+                </span>
+              );
+            })}
+            {row('ML estimate', 'Surrogate regressor v1.0.0', (c) => {
+              if (isLoadingMl) return <span className="ds-faint">Computing…</span>;
+              const pred = mlPredictions[c.code];
+              if (!pred) return <span className="ds-faint">Unavailable</span>;
+              const d = pred.score_delta;
+              const tone = Math.abs(d) < 2 ? 'ds-pos' : d > 0 ? 'ds-muted' : 'ds-warn';
+              return (
+                <>
+                  <span className="ds-num">{pred.ml_readiness_score.toFixed(1)}</span>{' '}
+                  <span className={`ds-num cmp-delta ${tone}`} title={`Difference from rule-based score: ${d > 0 ? '+' : ''}${d.toFixed(2)} pts`}>
+                    Δ {d > 0 ? '+' : ''}
+                    {d.toFixed(1)}
                   </span>
-                </td>
-              ))}
-            </tr>
+                  {pred.data_quality_warnings && pred.data_quality_warnings.length > 0 && (
+                    <span className="ds-row-meta ds-warn" title={pred.data_quality_warnings.join(' ')}>
+                      Data quality advisory
+                    </span>
+                  )}
+                </>
+              );
+            })}
 
-            {/* Talent Availability */}
-            <tr>
-              <td><strong>Talent Availability</strong></td>
-              {countries.map((c) => (
-                <td key={c.code} style={{ fontWeight: 700 }}>{c.talentAvailability}</td>
-              ))}
-            </tr>
+            {group('Financial & tax environment')}
+            {row(`First-year cost (${currency})`, 'Setup + 12 months', (c) => <span className="ds-num ds-gold">{firstYear(c)}</span>)}
+            {row('Corporate tax rate', null, (c) => <span className="ds-num">{c.corporateTaxRate}%</span>)}
+            {row('Banking account setup', null, (c) => c.bankingEase)}
 
-            {/* Section: World Bank Macroeconomic Indicators */}
-            <tr style={{ backgroundColor: '#f1f5f9' }}>
-              <td colSpan={countries.length + 1} style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-primary-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                REAL WORLD BANK MACROECONOMIC INDICATORS
-              </td>
-            </tr>
+            {group('Labour & workforce')}
+            {row('Talent availability', null, (c) => c.talentAvailability)}
 
-            {/* GDP */}
-            <tr>
-              <td>
-                <strong>Gross Domestic Product (GDP)</strong>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>NY.GDP.MKTP.CD (Current USD)</div>
-              </td>
-              {countries.map((c) => {
-                const prof = economicData[c.code];
-                const item = prof?.indicators?.['gdp'];
-                return (
-                  <td key={c.code}>
-                    {isLoadingEconomic ? (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading...</span>
-                    ) : (
-                      <div>
-                        <span className="text-mono" style={{ fontWeight: 800, fontSize: '13px', color: 'var(--color-dark-navy)' }}>
-                          {item?.formatted_value || '—'}
-                        </span>
-                        {item?.year && (
-                          <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>
-                            Yr: {item.year}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
+            {group('Regulatory environment')}
+            {row('Foreign ownership', null, (c) => <span className="cmp-text">{c.foreignOwnership}</span>)}
+            {row('Business setup complexity', null, (c) => (
+              <span className={c.businessSetupComplexity === 'Low' ? 'ds-pos' : c.businessSetupComplexity === 'High' ? 'ds-warn' : undefined}>
+                {c.businessSetupComplexity}
+              </span>
+            ))}
+            {row('Data privacy regulation', null, (c) => <span className="cmp-text">{c.dataPrivacy.lawName}</span>)}
 
-            {/* GDP Per Capita */}
-            <tr>
-              <td>
-                <strong>GDP Per Capita</strong>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>NY.GDP.PCAP.CD</div>
-              </td>
-              {countries.map((c) => {
-                const prof = economicData[c.code];
-                const item = prof?.indicators?.['gdp_per_capita'];
-                return (
-                  <td key={c.code}>
-                    {isLoadingEconomic ? (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading...</span>
-                    ) : (
-                      <div>
-                        <span className="text-mono" style={{ fontWeight: 700, fontSize: '13px' }}>
-                          {item?.formatted_value || '—'}
-                        </span>
-                        {item?.year && (
-                          <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>
-                            Yr: {item.year}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-
-            {/* Population */}
-            <tr>
-              <td>
-                <strong>Total Population</strong>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>SP.POP.TOTL</div>
-              </td>
-              {countries.map((c) => {
-                const prof = economicData[c.code];
-                const item = prof?.indicators?.['population'];
-                return (
-                  <td key={c.code}>
-                    {isLoadingEconomic ? (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading...</span>
-                    ) : (
-                      <div>
-                        <span style={{ fontWeight: 700, fontSize: '13px' }}>
-                          {item?.formatted_value || '—'}
-                        </span>
-                        {item?.year && (
-                          <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>
-                            Yr: {item.year}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-
-            {/* Population Growth */}
-            <tr>
-              <td>
-                <strong>Population Growth Rate</strong>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>SP.POP.GROW (Annual %)</div>
-              </td>
-              {countries.map((c) => {
-                const prof = economicData[c.code];
-                const item = prof?.indicators?.['population_growth'];
-                return (
-                  <td key={c.code}>
-                    {isLoadingEconomic ? (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading...</span>
-                    ) : (
-                      <span style={{ fontWeight: 600, fontSize: '12px' }}>
-                        {item?.formatted_value || '—'}
-                      </span>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-
-            {/* Inflation */}
-            <tr>
-              <td>
-                <strong>Inflation Rate (CPI %)</strong>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>FP.CPI.TOTL.ZG</div>
-              </td>
-              {countries.map((c) => {
-                const prof = economicData[c.code];
-                const item = prof?.indicators?.['inflation'];
-                return (
-                  <td key={c.code}>
-                    {isLoadingEconomic ? (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Loading...</span>
-                    ) : (
-                      <span style={{ fontWeight: 600, fontSize: '12px' }}>
-                        {item?.formatted_value || '—'}
-                      </span>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-
-            {/* Section: Legal & Regulatory Framework */}
-            <tr style={{ backgroundColor: '#f1f5f9' }}>
-              <td colSpan={countries.length + 1} style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-dark-navy)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                REGULATORY & PRIVACY FRAMEWORK
-              </td>
-            </tr>
-
-            {/* Banking Setup Ease */}
-            <tr>
-              <td><strong>Banking Account Setup</strong></td>
-              {countries.map((c) => (
-                <td key={c.code}>{c.bankingEase}</td>
-              ))}
-            </tr>
-
-            {/* Data Protection Law */}
-            <tr>
-              <td><strong>Data Privacy Regulation</strong></td>
-              {countries.map((c) => (
-                <td key={c.code} style={{ fontSize: '12px' }}>{c.dataPrivacy.lawName}</td>
-              ))}
-            </tr>
+            {group('Real-world macroeconomic indicators')}
+            {row('GDP', 'Current USD · NY.GDP.MKTP.CD', (c) => indicator(c.code, 'gdp'))}
+            {row('GDP per capita', 'NY.GDP.PCAP.CD', (c) => indicator(c.code, 'gdp_per_capita'))}
+            {row('Population', 'SP.POP.TOTL', (c) => indicator(c.code, 'population'))}
+            {row('Population growth', 'Annual % · SP.POP.GROW', (c) => indicator(c.code, 'population_growth'))}
+            {row('Inflation (CPI)', 'Annual % · FP.CPI.TOTL.ZG', (c) => indicator(c.code, 'inflation'))}
           </tbody>
         </table>
       </div>
-
-      {/* Attribution Footer */}
-      <div style={{ marginTop: '12px', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <Info size={13} />
-        <span>
-          Macroeconomic indicators sourced dynamically from the <strong>World Bank Development Indicators API</strong>.
-          Values reflect latest official reported census years. All exchange rates normalized via European Central Bank reference benchmarks.
-        </span>
-      </div>
+      <p className="ds-faint" style={{ marginTop: 12 }}>Source: World Bank Development Indicators; ARGUS scoring engine.</p>
     </div>
   );
 };

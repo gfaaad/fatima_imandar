@@ -5,6 +5,9 @@ import { CostCalculatorService } from '../../services/costCalculator';
 import { ApiService, type SimulationLine, type SimulationResponse } from '../../services/apiService';
 import { ErrorNote, PlanRequired } from '../common/PlanRequired';
 import { fmtMoney } from '../../utils/format';
+import { Plus, Trash2 } from 'lucide-react';
+import { PageHeader, Section, Metric, IconAction, InfoTip } from '../ui/primitives';
+import './simulator.css';
 
 /** Seed ranges from the cost model: low −10 %, high +30 % (asymmetric — overruns are likelier than savings). */
 function defaultLines(costs: ReturnType<typeof CostCalculatorService.calculatePlanCosts>): SimulationLine[] {
@@ -65,90 +68,149 @@ export const ScenarioSimulatorView: React.FC = () => {
   };
 
   const maxCount = result ? Math.max(...result.results.histogram.map((h) => h.count), 1) : 1;
-  const input = { width: '100%', padding: 6, fontSize: 13 } as const;
 
   return (
     <div>
-      <h1 style={{ fontSize: 24, fontWeight: 800 }}>Monte Carlo cost simulation</h1>
-      <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
-        First-year cost for <strong>{selectedCountryCode}</strong> (USD). Each line is drawn from a triangular distribution;
-        FX-exposed lines get a currency shock sized by measured ECB volatility unless you override it. Starting ranges are
-        the cost model's estimate −10 % / +30 %: replace them with your own quotes.
-      </p>
+      <PageHeader
+        title={`Cost simulation — ${selectedCountryCode}`}
+        subtitle={
+          <>
+            Monte Carlo range for first-year cost, in USD.
+            <InfoTip label="Method">
+              <p>
+                Each line is drawn from a triangular distribution. FX-exposed lines get a currency shock sized by
+                measured ECB volatility unless you override it. Starting ranges are the cost model's estimate −10% /
+                +30%: replace them with your own quotes.
+              </p>
+            </InfoTip>
+          </>
+        }
+      />
       <PlanRequired>
         {(planId) => (
           <>
-            <div className="argus-card" style={{ marginBottom: 16, overflowX: 'auto' }}>
-              <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left' }}>
-                    <th>Cost line</th><th>Low</th><th>Most likely</th><th>High</th><th>FX exposed</th><th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      <td><input aria-label="Line name" style={input} value={r.name} onChange={(e) => edit(i, 'name', e.target.value)} /></td>
-                      {(['low', 'most_likely', 'high'] as const).map((k) => (
-                        <td key={k}><input aria-label={k} type="number" min={0} style={input} value={r[k]} onChange={(e) => edit(i, k, e.target.value)} /></td>
-                      ))}
-                      <td style={{ textAlign: 'center' }}>
-                        <input type="checkbox" aria-label="FX exposed" checked={r.fx_exposed !== false}
-                          onChange={(e) => setLines(rows.map((x, j) => (j === i ? { ...x, fx_exposed: e.target.checked } : x)))} />
-                      </td>
-                      <td><button className="btn-secondary" onClick={() => setLines(rows.filter((_, j) => j !== i))}>Remove</button></td>
+            <Section
+              title="Cost lines"
+              actions={
+                <button
+                  type="button"
+                  className="ds-link"
+                  onClick={() => setLines([...rows, { name: 'New line', low: 0, most_likely: 0, high: 0, fx_exposed: true }])}
+                >
+                  <Plus size={14} aria-hidden style={{ verticalAlign: -2 }} /> Add line
+                </button>
+              }
+            >
+              <div className="ds-table-wrap">
+                <table className="ds-table sim-table">
+                  <thead>
+                    <tr>
+                      <th>Cost line</th>
+                      <th className="ds-num">Low</th>
+                      <th className="ds-num">Most likely</th>
+                      <th className="ds-num">High</th>
+                      <th>FX exposed</th>
+                      <th aria-label="Actions" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <button className="btn-secondary" style={{ marginTop: 8 }}
-                onClick={() => setLines([...rows, { name: 'New line', low: 0, most_likely: 0, high: 0, fx_exposed: true }])}>
-                Add line
-              </button>
-              <div className="grid-3" style={{ marginTop: 12, gap: 12 }}>
-                <label style={{ fontSize: 12 }}>Iterations
-                  <input type="number" min={100} max={100000} style={input} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} /></label>
-                <label style={{ fontSize: 12 }}>Seed (same seed → same result)
-                  <input type="number" min={0} style={input} value={seed} onChange={(e) => setSeed(e.target.value)} /></label>
-                <label style={{ fontSize: 12 }}>FX volatility % (blank = measured)
-                  <input type="number" min={0} max={100} style={input} value={fxOverride} onChange={(e) => setFxOverride(e.target.value)} /></label>
-                <label style={{ fontSize: 12 }}>Budget USD (optional)
-                  <input type="number" min={0} style={input} value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={i}>
+                        <td>
+                          <input className="form-input" aria-label="Line name" value={r.name} onChange={(e) => edit(i, 'name', e.target.value)} />
+                        </td>
+                        {(['low', 'most_likely', 'high'] as const).map((k) => (
+                          <td key={k}>
+                            <input
+                              className="form-input ds-num"
+                              aria-label={`${r.name} ${k.replace('_', ' ')}`}
+                              type="number"
+                              min={0}
+                              value={r[k]}
+                              onChange={(e) => edit(i, k, e.target.value)}
+                            />
+                          </td>
+                        ))}
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`${r.name} FX exposed`}
+                            checked={r.fx_exposed !== false}
+                            onChange={(e) => setLines(rows.map((x, j) => (j === i ? { ...x, fx_exposed: e.target.checked } : x)))}
+                          />
+                        </td>
+                        <td>
+                          <IconAction
+                            label={`Remove ${r.name}`}
+                            icon={<Trash2 size={15} aria-hidden />}
+                            onClick={() => setLines(rows.filter((_, j) => j !== i))}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <button className="btn-primary" style={{ marginTop: 12 }} disabled={busy || rows.length === 0} onClick={() => run(planId)}>
-                {busy ? 'Simulating…' : 'Run simulation'}
-              </button>
-            </div>
+
+              <div className="sim-params">
+                <label className="sim-field">
+                  <span>Iterations</span>
+                  <input className="form-input" type="number" min={100} max={100000} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} />
+                </label>
+                <label className="sim-field">
+                  <span>Seed <span className="ds-faint">(same seed, same result)</span></span>
+                  <input className="form-input" type="number" min={0} value={seed} onChange={(e) => setSeed(e.target.value)} />
+                </label>
+                <label className="sim-field">
+                  <span>FX volatility % <span className="ds-faint">(blank = measured)</span></span>
+                  <input className="form-input" type="number" min={0} max={100} value={fxOverride} onChange={(e) => setFxOverride(e.target.value)} />
+                </label>
+                <label className="sim-field">
+                  <span>Budget USD <span className="ds-faint">(optional)</span></span>
+                  <input className="form-input" type="number" min={0} value={budget} onChange={(e) => setBudget(e.target.value)} />
+                </label>
+                <button className="btn-primary" disabled={busy || rows.length === 0} onClick={() => run(planId)}>
+                  {busy ? 'Simulating…' : 'Run simulation'}
+                </button>
+              </div>
+            </Section>
+
             <ErrorNote error={error} />
+
             {result && (
-              <div className="argus-card">
-                <div className="grid-3" style={{ marginBottom: 12 }}>
-                  {(['p10', 'p50', 'p90'] as const).map((k) => (
-                    <div key={k}>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{k.toUpperCase()}</div>
-                      <div style={{ fontSize: 22, fontWeight: 800 }}>{fmtMoney(result.results[k])}</div>
-                    </div>
-                  ))}
+              <Section title="Result">
+                <div className="ds-metrics">
+                  <Metric label="P10 (optimistic)" value={fmtMoney(result.results.p10)} />
+                  <Metric label="P50 (median)" value={fmtMoney(result.results.p50)} tone="gold" />
+                  <Metric label="P90 (conservative)" value={fmtMoney(result.results.p90)} />
+                  {result.results.probability_within_budget != null && (
+                    <Metric label="Within budget" value={(result.results.probability_within_budget * 100).toFixed(1)} unit="%" />
+                  )}
                 </div>
-                {result.results.probability_within_budget != null && (
-                  <p style={{ fontSize: 13 }}>Probability of staying within budget: <strong>{(result.results.probability_within_budget * 100).toFixed(1)} %</strong></p>
-                )}
-                <div aria-label="Distribution of simulated totals" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 120, margin: '12px 0' }}>
+                <div className="sim-hist" role="img" aria-label="Distribution of simulated totals">
                   {result.results.histogram.map((h, i) => (
-                    <div key={i} title={`${fmtMoney(h.from)} – ${fmtMoney(h.to)}: ${h.count}`}
-                      style={{ flex: 1, height: `${(h.count / maxCount) * 100}%`, background: 'var(--accent-blue)', opacity: 0.75 }} />
+                    <span
+                      key={i}
+                      data-tip={`${fmtMoney(h.from)} – ${fmtMoney(h.to)}: ${h.count}`}
+                      style={{ height: `${(h.count / maxCount) * 100}%` }}
+                    />
                   ))}
                 </div>
                 {result.results.sensitivity && (
-                  <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Biggest drivers of uncertainty: {result.results.sensitivity.slice(0, 3).map((s) => `${s.name} (${(s.share_of_variance * 100).toFixed(0)} % of variance)`).join(', ')}
+                  <p className="ds-body">
+                    Biggest drivers of uncertainty:{' '}
+                    {result.results.sensitivity
+                      .slice(0, 3)
+                      .map((s) => `${s.name} (${(s.share_of_variance * 100).toFixed(0)}% of variance)`)
+                      .join(', ')}
                   </p>
                 )}
-                <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  Seed {result.seed} · {result.results.iterations.toLocaleString()} iterations · FX σ {result.assumptions.fx_volatility_pct}% ({result.assumptions.fx_volatility_source}) ·{' '}
+                <p className="ds-faint">
+                  Seed {result.seed} · {result.results.iterations.toLocaleString()} iterations · FX σ{' '}
+                  {result.assumptions.fx_volatility_pct}% ({result.assumptions.fx_volatility_source}) ·{' '}
                   {result.persisted ? 'saved to plan history' : 'not stored (no workspace)'}
                 </p>
-              </div>
+              </Section>
             )}
           </>
         )}

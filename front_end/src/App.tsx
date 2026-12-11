@@ -5,8 +5,7 @@ import { SetPasswordView } from './components/auth/SetPasswordView';
 import { LoginView } from './components/auth/LoginView';
 import { SystemBanner } from './components/common/SystemBanner';
 import { GlobalNavbar } from './components/navigation/GlobalNavbar';
-import { SubNav } from './components/navigation/SubNav';
-import { WorkflowStepper } from './components/navigation/WorkflowStepper';
+import './styles/workspace.css';
 import { GlobalFooter } from './components/navigation/GlobalFooter';
 import { LandingPage } from './components/landing/LandingPage';
 import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
@@ -38,32 +37,33 @@ const AppContent: React.FC = () => {
       {/* Universal Top Horizontal Navigation */}
       <GlobalNavbar />
 
-      {/* Secondary Horizontal Sub-Nav for Inner Expansion Modules */}
-      <div className="subnav-sticky">
-        <WorkflowStepper />
-        <SubNav />
-      </div>
-
-      {/* Main View Canvas */}
-      <main className={`app-main-canvas ${activeView === 'landing' ? 'landing-canvas' : 'tool-canvas'}`}>
-        {activeView === 'landing' && <LandingPage />}
-        {activeView === 'overview' && <DashboardOverview />}
-        {activeView === 'onboarding' && <OnboardingWizard />}
-        {activeView === 'factors' && <FactorsView />}
-        {activeView === 'explorer' && <CountryExplorer />}
-        {activeView === 'comparison' && <CountryComparisonView />}
-        {activeView === 'costs' && <CostsView />}
-        {activeView === 'labour' && <LabourView />}
-        {activeView === 'tax' && <TaxView />}
-        {activeView === 'regulations' && <RegulationsView />}
-        {activeView === 'competitors' && <CompetitorLandscapeView />}
-        {activeView === 'market' && <MarketView />}
-        {activeView === 'risk' && <RiskView />}
-        {activeView === 'simulator' && <ScenarioSimulatorView />}
-        {activeView === 'roadmap' && <RoadmapView />}
-        {activeView === 'documents' && <DocumentsView />}
-        {activeView === 'reports' && <ReportView />}
-      </main>
+      {activeView === 'landing' ? (
+        <main className="app-main-canvas landing-canvas">
+          <LandingPage />
+        </main>
+      ) : (
+        /* Full-width workspace; the top navigation is the only navigation. */
+        <div className="workflow-layout">
+          <main className="app-main-canvas workflow-main">
+            {activeView === 'overview' && <DashboardOverview />}
+            {activeView === 'onboarding' && <OnboardingWizard />}
+            {activeView === 'factors' && <FactorsView />}
+            {activeView === 'explorer' && <CountryExplorer />}
+            {activeView === 'comparison' && <CountryComparisonView />}
+            {activeView === 'costs' && <CostsView />}
+            {activeView === 'labour' && <LabourView />}
+            {activeView === 'tax' && <TaxView />}
+            {activeView === 'regulations' && <RegulationsView />}
+            {activeView === 'competitors' && <CompetitorLandscapeView />}
+            {activeView === 'market' && <MarketView />}
+            {activeView === 'risk' && <RiskView />}
+            {activeView === 'simulator' && <ScenarioSimulatorView />}
+            {activeView === 'roadmap' && <RoadmapView />}
+            {activeView === 'documents' && <DocumentsView />}
+            {activeView === 'reports' && <ReportView />}
+          </main>
+        </div>
+      )}
 
       {/* Universal Institutional Footer */}
       <GlobalFooter />

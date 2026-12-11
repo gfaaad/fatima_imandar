@@ -2,18 +2,13 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import L from 'leaflet';
 import { usePlan } from '../../context/PlanContext';
 import { apiService, type CompetitorItem, type CompetitorSearchResponse } from '../../services/apiService';
+import { API_BASE_URL } from '../../config/api';
 import { COUNTRIES_DATA } from '../../data/countriesData';
 import { COMPETITOR_DATA } from '../../data/competitorData';
 import { escapeHtml, safeHttpUrl } from '../../utils/safe';
-import {
-  Search,
-  RefreshCw,
-  Globe,
-  ExternalLink,
-  Info,
-  AlertTriangle,
-  Compass,
-} from 'lucide-react';
+import { Search, RefreshCw, Globe, ExternalLink, AlertTriangle, X } from 'lucide-react';
+import { PageHeader, CountrySwitch, IconAction, InfoTip } from '../ui/primitives';
+import './competitors.css';
 
 export const CompetitorLandscapeView: React.FC = () => {
   const { selectedCountryCode, setSelectedCountryCode, activePlan } = usePlan();
@@ -105,7 +100,7 @@ export const CompetitorLandscapeView: React.FC = () => {
         console.error('Failed to search competitors:', err);
         let friendlyMsg = `Search request error: ${msg}.`;
         if (msg.includes('Backend server unreachable') || msg.includes('Failed to fetch')) {
-          friendlyMsg = 'Backend server unreachable. Please verify that the FastAPI backend is running on http://127.0.0.1:8001.';
+          friendlyMsg = `Backend server unreachable (${API_BASE_URL}). Start it with dev.cmd and retry.`;
         } else if (msg.includes('400') && provider === 'google') {
           friendlyMsg = 'Google Places API key is not configured in backend/.env. Using OpenStreetMap Overpass (Free Public API).';
         } else if (msg.includes('429')) {
@@ -331,329 +326,118 @@ export const CompetitorLandscapeView: React.FC = () => {
 
   return (
     <div>
-      {/* Top Header Bar */}
-      <div className="flex-between" style={{ marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--color-dark-navy)' }}>
-              Competitor & Ecosystem Intelligence
-            </h1>
-            {isDemoMode ? (
-              <span
-                style={{
-                  backgroundColor: '#fef3c7',
-                  color: '#92400e',
-                  border: '1px solid #fde68a',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                }}
-              >
-                DEMO DATA ACTIVE
-              </span>
-            ) : (
-              <span
-                style={{
-                  backgroundColor: '#ecfdf5',
-                  color: '#065f46',
-                  border: '1px solid #a7f3d0',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                }}
-              >
-                OPENSTREETMAP LIVE
-              </span>
-            )}
-          </div>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Spatial mapping of real registered businesses, corporate offices, and tech hubs in{' '}
-            <strong>{country.name}</strong> via OpenStreetMap public API.
-          </p>
-        </div>
+      <PageHeader
+        title={`Competitors — ${country.name}`}
+        subtitle={
+          isDemoMode
+            ? 'Demo data — simulated business density, not live records.'
+            : `Registered businesses and offices mapped from ${provider === 'google' ? 'Google Places' : 'OpenStreetMap'}.`
+        }
+        actions={
+          <CountrySwitch
+            value={selectedCountryCode}
+            onChange={setSelectedCountryCode}
+            options={['SG', 'AE', 'DE'].map((code) => ({
+              code,
+              label: COUNTRIES_DATA[code].name,
+              flag: COUNTRIES_DATA[code].flag,
+            }))}
+          />
+        }
+      />
 
-        {/* Search & Provider Controls Form */}
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {/* Country Switcher */}
-          <div style={{ display: 'flex', gap: '4px' }}>
-            {['SG', 'AE', 'DE'].map((code) => {
-              const c = COUNTRIES_DATA[code];
-              const isSelected = selectedCountryCode === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: isSelected ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                    backgroundColor: isSelected ? 'var(--color-primary-blue)' : '#FFFFFF',
-                    color: isSelected ? '#FFFFFF' : 'var(--text-primary)',
-                    fontWeight: isSelected ? 800 : 500,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                  onClick={() => setSelectedCountryCode(code)}
-                >
-                  <span>{c.flag}</span>
-                  <span>{c.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* City Input */}
+      <form onSubmit={handleSearchSubmit} className="cl-toolbar" aria-label="Competitor search">
+        <label className="cl-field">
+          <span>City / area</span>
           <input
             type="text"
             className="form-input"
-            style={{ width: '110px', padding: '6px 10px', fontSize: '12px' }}
-            placeholder="City / Area"
             value={cityInput}
             onChange={(e) => setCityInput(e.target.value)}
             disabled={isDemoMode}
           />
-
-          {/* Industry Input */}
+        </label>
+        <label className="cl-field">
+          <span>Industry</span>
           <input
             type="text"
             className="form-input"
-            style={{ width: '130px', padding: '6px 10px', fontSize: '12px' }}
-            placeholder="Industry (e.g. Fintech)"
+            placeholder="e.g. Fintech"
             value={industryInput}
             onChange={(e) => setIndustryInput(e.target.value)}
             disabled={isDemoMode}
           />
-
-          {/* Configurable Data Provider Selector */}
+        </label>
+        <label className="cl-field">
+          <span>Data provider</span>
           <select
             className="form-input"
-            style={{ width: '135px', padding: '6px 8px', fontSize: '11px', fontWeight: 600 }}
             value={provider}
             onChange={(e) => setProvider(e.target.value as 'osm' | 'google')}
             disabled={isDemoMode}
-            title="Configurable Data Provider"
           >
-            <option value="osm">OSM Overpass (Free)</option>
-            <option value="google">Google Places (API Key)</option>
+            <option value="osm">OpenStreetMap (free)</option>
+            <option value="google">Google Places (API key)</option>
           </select>
-
-          {/* Search Button */}
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{
-              padding: '6px 14px',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-            disabled={isLoading || isDemoMode}
-          >
-            {isLoading ? (
-              <>
-                <RefreshCw size={13} className="animate-spin" /> Querying OSM...
-              </>
-            ) : (
-              <>
-                <Search size={13} /> Search
-              </>
-            )}
-          </button>
-
-          {/* Demo Mode Toggle */}
-          <button
-            type="button"
-            style={{
-              padding: '6px 10px',
-              fontSize: '11px',
-              borderRadius: 'var(--radius-sm)',
-              border: isDemoMode ? '1px solid #f59e0b' : '1px solid var(--border-color)',
-              backgroundColor: isDemoMode ? '#fffbeb' : '#ffffff',
-              color: isDemoMode ? '#92400e' : 'var(--text-muted)',
-              cursor: 'pointer',
-              fontWeight: 600,
-            }}
-            onClick={() => setIsDemoMode(!isDemoMode)}
-            title="Toggle between Live OpenStreetMap API and offline simulation benchmark"
-          >
-            {isDemoMode ? 'Exit Demo' : 'Demo Data'}
-          </button>
-        </form>
-      </div>
-
-      {/* Error Alert with Actionable Help */}
-      {errorMessage && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: '6px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            marginBottom: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '12.5px',
-          }}
+        </label>
+        <button type="submit" className="btn-primary cl-search" disabled={isLoading || isDemoMode}>
+          {isLoading ? <RefreshCw size={13} className="animate-spin" aria-hidden /> : <Search size={13} aria-hidden />}
+          {isLoading ? 'Searching…' : 'Search'}
+        </button>
+        <button
+          type="button"
+          className="ds-link cl-demo"
+          aria-pressed={isDemoMode}
+          onClick={() => setIsDemoMode(!isDemoMode)}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertTriangle size={16} style={{ flexShrink: 0 }} />
-            <span>{errorMessage}</span>
-          </div>
-          <button
-            type="button"
-            className="btn-primary btn-sm"
-            style={{ fontSize: '11px', padding: '4px 10px' }}
-            onClick={() => executeSearch()}
-          >
-            Retry
-          </button>
-        </div>
+          {isDemoMode ? 'Exit demo data' : 'Use demo data'}
+        </button>
+      </form>
+
+      {errorMessage && (
+        <p className="ds-note ds-note--error" role="alert">
+          <AlertTriangle size={15} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            {errorMessage}{' '}
+            <button type="button" className="ds-link" onClick={() => executeSearch()}>
+              Retry
+            </button>
+          </span>
+        </p>
       )}
 
-      {/* Main Grid: 68% Interactive Map + 32% Intelligence Panel */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 68%) minmax(0, 32%)',
-          gap: '20px',
-          height: '660px',
-        }}
-      >
-        {/* Left: 68% Dark Navy Map Viewport */}
-        <div
-          className="argus-card"
-          style={{
-            padding: 0,
-            overflow: 'hidden',
-            position: 'relative',
-            display: 'flex',
-            flexDirection: 'column',
-            backgroundColor: '#14243A',
-            border: '1px solid var(--border-color)',
-          }}
-        >
-          {/* Map Legend Overlay */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '14px',
-              left: '14px',
-              zIndex: 1000,
-              backgroundColor: 'rgba(20, 36, 58, 0.92)',
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(173, 208, 255, 0.25)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '10px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '14px',
-              fontSize: '11px',
-              fontWeight: 600,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div
-                style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  backgroundColor: '#003E8F',
-                  border: '1.5px solid #FFFFFF',
-                }}
-              />
-              <span style={{ color: '#FFFFFF' }}>Your Hub</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <div
-                style={{
-                  width: '9px',
-                  height: '9px',
-                  borderRadius: '50%',
-                  backgroundColor: '#8F5E01',
-                  border: '1px solid #FFFFFF',
-                }}
-              />
-              <span style={{ color: '#FFFFFF' }}>
-                {isDemoMode ? 'Demo Competitor' : 'Mapped Real Business'}
-              </span>
-            </div>
-
-            <div style={{ height: '14px', width: '1px', backgroundColor: 'rgba(173, 208, 255, 0.3)' }} />
-
-            <span style={{ color: '#FFD482', fontSize: '10.5px', fontWeight: 600 }}>
-              {isDemoMode
-                ? 'DEMO DATA (Offline Simulation)'
-                : 'Provider: OpenStreetMap Overpass (Free Public ODbL)'}
-            </span>
+      <div className="cl-layout">
+        <div className="cl-map">
+          <div className="cl-legend" aria-hidden>
+            <span><i className="cl-dot cl-dot--hub" /> Your hub</span>
+            <span><i className="cl-dot cl-dot--biz" /> {isDemoMode ? 'Demo competitor' : 'Mapped business'}</span>
           </div>
 
-          {/* Interactive Leaflet Map Div */}
-          <div ref={mapContainerRef} style={{ width: '100%', height: '100%', minHeight: '500px' }} />
+          <div ref={mapContainerRef} className="cl-map__canvas" />
 
-          {/* Selected Marker Floating Card */}
           {selectedCompetitor && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '16px',
-                left: '16px',
-                right: '16px',
-                zIndex: 1000,
-                backgroundColor: '#FFFFFF',
-                border: '2px solid var(--color-primary-blue)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '12px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                boxShadow: 'var(--shadow-lg)',
-                gap: '12px',
-              }}
-            >
+            <div className="cl-pick" role="region" aria-label="Selected business">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '14px', color: 'var(--color-dark-navy)' }}>
-                    {selectedCompetitor.name}
-                  </strong>
-                  <span
-                    className="tag-chip"
-                    style={{ fontSize: '10px', backgroundColor: 'var(--color-light-blue)', color: 'var(--color-dark-navy)' }}
-                  >
-                    {selectedCompetitor.category}
-                  </span>
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <strong className="ds-strong">{selectedCompetitor.name}</strong>
+                <span className="ds-faint"> · {selectedCompetitor.category}</span>
+                <div className="ds-faint">
                   {selectedCompetitor.address}
                   {selectedCompetitor.distance_km !== null && selectedCompetitor.distance_km !== undefined && (
-                    <span> • <strong>{selectedCompetitor.distance_km} km</strong> from hub</span>
+                    <> · {selectedCompetitor.distance_km} km from hub</>
                   )}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              <div className="ds-actions">
                 {safeHttpUrl(selectedCompetitor.website_url) && (
                   <a
                     href={safeHttpUrl(selectedCompetitor.website_url) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-primary btn-sm"
-                    style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    className="ds-icon-btn"
+                    aria-label="Open website"
+                    data-tip="Open website"
                   >
-                    <Globe size={12} /> Website
+                    <Globe size={15} aria-hidden />
                   </a>
                 )}
                 {safeHttpUrl(selectedCompetitor.map_url) && (
@@ -661,209 +445,100 @@ export const CompetitorLandscapeView: React.FC = () => {
                     href={safeHttpUrl(selectedCompetitor.map_url) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-secondary btn-sm"
-                    style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    className="ds-icon-btn"
+                    aria-label="View on map provider"
+                    data-tip="View on map provider"
                   >
-                    <ExternalLink size={12} /> View on OSM
+                    <ExternalLink size={15} aria-hidden />
                   </a>
                 )}
-                <button
-                  type="button"
-                  style={{
-                    fontSize: '12px',
-                    color: 'var(--text-muted)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '4px 6px',
-                  }}
-                  onClick={() => setSelectedCompetitor(null)}
-                >
-                  ✕
-                </button>
+                <IconAction label="Clear selection" icon={<X size={15} aria-hidden />} onClick={() => setSelectedCompetitor(null)} />
               </div>
             </div>
           )}
         </div>
 
-        {/* Right: 32% Intelligence Panel */}
-        <div
-          className="argus-card"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            overflowY: 'auto',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
-          <div>
-            {/* Header with Search Meta */}
-            <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', marginBottom: '14px' }}>
-              <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--color-primary-blue)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-                SPATIAL MARKET DATA
-              </div>
-              <h2 style={{ fontSize: '17px', fontWeight: 800, color: 'var(--color-dark-navy)', marginTop: '2px' }}>
-                {country.flag} {cityInput || country.name} Ecosystem
-              </h2>
-              {searchMeta && !isDemoMode && (
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Provider: <strong>{searchMeta.provider}</strong> • Industry: {industryInput}
-                </div>
-              )}
-            </div>
-
-            {/* Metrics Grid */}
-            <div className="grid-2" style={{ gap: '10px', marginBottom: '14px' }}>
-              <div style={{ backgroundColor: 'var(--bg-card-subtle)', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                  Matching Entities
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-dark-navy)', marginTop: '2px' }}>
-                  {filteredCompetitors.length} Found
-                </div>
-              </div>
-
-              <div style={{ backgroundColor: 'var(--bg-card-subtle)', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                  Search Scope
-                </div>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-primary-blue)', marginTop: '4px' }}>
-                  4 km Radius
-                </div>
-              </div>
-            </div>
-
-            {/* Category Filter Chips */}
-            {availableCategories.length > 2 && (
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                  Category Filters
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                  {availableCategories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      style={{
-                        padding: '3px 8px',
-                        fontSize: '11px',
-                        borderRadius: '4px',
-                        border: selectedCategory === cat ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                        backgroundColor: selectedCategory === cat ? 'var(--color-primary-blue)' : '#f8fafc',
-                        color: selectedCategory === cat ? '#ffffff' : 'var(--text-primary)',
-                        cursor: 'pointer',
-                        fontWeight: selectedCategory === cat ? 700 : 500,
-                      }}
-                      onClick={() => setSelectedCategory(cat)}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Synchronized Business Results List */}
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Mapped Real Businesses ({filteredCompetitors.length})
-              </div>
-
-              {isLoading ? (
-                <div style={{ padding: '30px 10px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
-                  <RefreshCw size={20} className="animate-spin" style={{ margin: '0 auto 8px auto', display: 'block' }} />
-                  Retrieving real business records from OpenStreetMap Overpass...
-                </div>
-              ) : filteredCompetitors.length === 0 ? (
-                <div
-                  style={{
-                    padding: '24px 16px',
-                    textAlign: 'center',
-                    backgroundColor: 'var(--bg-card-subtle)',
-                    borderRadius: '8px',
-                    border: '1px dashed var(--border-color)',
-                    fontSize: '12px',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  <Compass size={24} style={{ margin: '0 auto 8px auto', display: 'block', color: 'var(--text-muted)' }} />
-                  <strong>No matching businesses returned</strong>
-                  <p style={{ marginTop: '4px', fontSize: '11px', lineHeight: '1.4' }}>
-                    The query returned no matching entities for <em>"{industryInput}"</em> in {cityInput || country.name}.
-                    <br />
-                    <em>Note: A low or zero result count reflects search criteria and community mapping coverage, not an absence of market competition.</em>
+        <aside className="cl-panel" aria-label="Search results">
+          <div className="ds-section-head">
+            <h2 className="ds-section-title">
+              {country.flag} {cityInput || country.name}
+              <InfoTip label="About this data" align="end">
+                {isDemoMode ? (
+                  <p>Demo data: simulated business density for modelling, not real records.</p>
+                ) : (
+                  <p>
+                    Results are community-mapped businesses from OpenStreetMap (ODbL licence), or Google Places when
+                    selected. Public Overpass servers are rate-limited; repeat searches are cached locally. Results do
+                    not represent a full market census or market share.
                   </p>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '280px', overflowY: 'auto' }}>
-                  {filteredCompetitors.map((comp, idx) => {
-                    const isSelected = selectedCompetitor?.name === comp.name;
-                    return (
-                      <div
-                        key={comp.place_id || idx}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: '6px',
-                          backgroundColor: isSelected ? 'rgba(0, 62, 143, 0.08)' : '#FFFFFF',
-                          border: isSelected ? '1px solid var(--color-primary-blue)' : '1px solid var(--border-color)',
-                          fontSize: '12px',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                        }}
-                        onClick={() => handleSelectFromList(comp)}
-                      >
-                        <div className="flex-between">
-                          <strong style={{ color: isSelected ? 'var(--color-primary-blue)' : 'var(--text-primary)' }}>
-                            {comp.name}
-                          </strong>
-                          {comp.distance_km !== null && comp.distance_km !== undefined && (
-                            <span className="text-mono" style={{ fontSize: '11px', color: 'var(--color-golden-brown)', fontWeight: 700 }}>
-                              {comp.distance_km} km
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                          {comp.category} • {comp.address}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                )}
+              </InfoTip>
+            </h2>
           </div>
 
-          {/* Transparency & Disclaimer Banner */}
-          <div
-            className="card-financial"
-            style={{
-              padding: '10px 12px',
-              borderRadius: '6px',
-              fontSize: '11px',
-              marginTop: '16px',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '6px',
-            }}
-          >
-            <Info size={14} color="var(--color-golden-brown)" style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div>
-              <strong>Transparency Note:</strong>{' '}
-              {isDemoMode ? (
-                <span>
-                  Displaying <em>DEMO DATA</em> for simulated business density modeling.
-                </span>
-              ) : (
-                <span>
-                  Results reflect community-mapped businesses from <strong>OpenStreetMap Overpass</strong> under ODbL license.
-                  Public Overpass servers have community rate limits; repeat searches are locally cached.
-                  Results do not imply total market census or market share.
-                </span>
-              )}
+          <p className="ds-faint cl-meta">
+            <span className="ds-strong ds-num">{filteredCompetitors.length}</span> matching · 4 km radius
+            {searchMeta && !isDemoMode && <> · {searchMeta.provider} · {industryInput}</>}
+          </p>
+
+          {availableCategories.length > 2 && (
+            <div className="cl-chips" role="radiogroup" aria-label="Category">
+              {availableCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedCategory === cat}
+                  className={`ds-seg__btn${selectedCategory === cat ? ' is-on' : ''}`}
+                  onClick={() => setSelectedCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
             </div>
-          </div>
-        </div>
+          )}
+
+          {isLoading ? (
+            <p className="ds-faint cl-empty">
+              <RefreshCw size={16} className="animate-spin" aria-hidden /> Retrieving business records…
+            </p>
+          ) : filteredCompetitors.length === 0 ? (
+            <div className="cl-empty">
+              <p className="ds-strong">No matching businesses</p>
+              <p className="ds-faint">
+                Nothing matched “{industryInput}” in {cityInput || country.name}. A low count reflects search terms
+                and mapping coverage, not an absence of competition.
+              </p>
+            </div>
+          ) : (
+            <ul className="cl-list">
+              {filteredCompetitors.map((comp, idx) => {
+                const isSelected = selectedCompetitor?.name === comp.name;
+                return (
+                  <li key={comp.place_id || idx}>
+                    <button
+                      type="button"
+                      className={`cl-item${isSelected ? ' is-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectFromList(comp)}
+                    >
+                      <span className="cl-item__top">
+                        <span className="ds-row-label">{comp.name}</span>
+                        {comp.distance_km !== null && comp.distance_km !== undefined && (
+                          <span className="ds-num ds-faint">{comp.distance_km} km</span>
+                        )}
+                      </span>
+                      <span className="ds-row-meta">
+                        {comp.category}
+                        {comp.address ? ` · ${comp.address}` : ''}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </aside>
       </div>
     </div>
   );

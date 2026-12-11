@@ -1809,68 +1809,6 @@ body {
   color: var(--color-primary-blue);
 }
 
-/* Workflow Steps */
-.workflow-steps-container {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-@media (max-width: 900px) {
-  .workflow-steps-container {
-    flex-direction: column;
-    gap: 24px;
-  }
-  .workflow-step-connector {
-    display: none;
-  }
-}
-
-.workflow-step-item {
-  flex: 1;
-  background-color: #FFFFFF;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 24px;
-  box-shadow: var(--shadow-sm);
-}
-
-.step-number-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: var(--color-primary-blue);
-  color: #FFFFFF;
-  font-size: 16px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-
-.step-title {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--color-dark-navy);
-  margin-bottom: 8px;
-}
-
-.step-desc {
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.workflow-step-connector {
-  flex-shrink: 0;
-  width: 32px;
-  height: 2px;
-  background-color: var(--border-color);
-  margin-top: 42px;
-}
-
 /* Live Intelligence Preview Card */
 .live-preview-card {
   background-color: #FFFFFF;
@@ -2263,15 +2201,3 @@ body {
 }
 
 
-/* Workflow stepper + supporting-views strip share one sticky block so they never overlap. */
-.subnav-sticky {
-  position: sticky;
-  top: var(--anav-height, 72px);
-  z-index: 900;
-}
-.subnav-sticky .subnav-strip {
-  position: static;
-}
-.subnav-sticky .subnav-strip + .subnav-strip {
-  border-top: none;
-}

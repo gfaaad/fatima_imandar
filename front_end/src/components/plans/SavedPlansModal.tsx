@@ -2,6 +2,7 @@ import React from 'react';
 import { X, FolderKanban, Trash2, RefreshCw, AlertCircle } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import { CurrencyService } from '../../services/currencyService';
+import { API_BASE_URL } from '../../config/api';
 
 export const SavedPlansModal: React.FC = () => {
   const {
@@ -143,7 +144,7 @@ export const SavedPlansModal: React.FC = () => {
 
         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Connected to Supabase PostgreSQL via FastAPI (127.0.0.1:8001)
+            Saved in Supabase PostgreSQL via the ARGUS API ({API_BASE_URL.replace(/^https?:\/\//, '')})
           </span>
           <button className="btn-secondary" onClick={() => setIsSavedPlansOpen(false)}>
             Close

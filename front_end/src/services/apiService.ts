@@ -3,6 +3,7 @@
  * Encapsulates all HTTP communications with the FastAPI backend and Supabase.
  */
 
+import { normaliseWebsite } from '../workflow/onboarding';
 import type {
   CompanyRecord,
   ExpansionPlan,
@@ -11,10 +12,7 @@ import type {
 } from '../types';
 import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
 import { getAccessToken, getActiveWorkspaceId } from '../auth/supabaseClient';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001'
-).replace(/\/+$/, '');
+import { API_BASE_URL, HEALTH_PATH, READINESS_PATH, apiUrl } from '../config/api';
 
 export interface MeResponse {
   user_id: string;
@@ -52,8 +50,36 @@ export class ApiError extends Error {
   }
 }
 
-/** Fired for errors that the whole UI should react to (auth expiry, pending migration). */
+/** Fired for errors that the whole UI should react to (auth expiry, pending migration,
+ * backend unreachable, database unavailable). */
 export const API_ERROR_EVENT = 'argus:api-error';
+
+/** Error codes the status banner reacts to. */
+export const BACKEND_UNREACHABLE = 'backend_unreachable';
+export const DATABASE_UNAVAILABLE = 'database_unavailable';
+const APP_WIDE_CODES = new Set(['migration_pending', DATABASE_UNAVAILABLE]);
+
+/** Fired after an action that saves a plan artifact (risk run, simulation,
+ * report, document upload/review) so the workflow progress can refresh. */
+export const PLAN_ARTIFACTS_EVENT = 'argus:plan-artifacts-changed';
+function artifactsChanged(): void {
+  window.dispatchEvent(new Event(PLAN_ARTIFACTS_EVENT));
+}
+
+export interface PlanProgress {
+  plan_id: string;
+  workforce_roles: number;
+  documents_uploaded: number;
+  documents_reviewed: number;
+  risk_assessments: number;
+  simulation_runs: number;
+  reports: number;
+  last_activity_at: string | null;
+}
+
+function broadcast(error: ApiError): void {
+  window.dispatchEvent(new CustomEvent(API_ERROR_EVENT, { detail: error }));
+}
 
 function describeValidation(detail: unknown): string {
   if (!Array.isArray(detail)) return JSON.stringify(detail);
@@ -66,7 +92,7 @@ function describeValidation(detail: unknown): string {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const url = apiUrl(path);
   const headers = new Headers(options.headers || {});
 
   if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
@@ -87,14 +113,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (err instanceof ApiError) {
       throw err;
     }
+    // fetch() only rejects when no HTTP response arrived at all: the server is
+    // down, the URL is wrong, or the browser blocked the request (CORS). An
+    // HTTP error status (4xx/5xx), including a database outage, never lands here.
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
-      throw new ApiError(
-        0,
-        `Backend server unreachable (${API_BASE_URL}). Please verify that FastAPI is running on port 8001.`
-      );
-    }
-    throw new ApiError(0, `Network request failed: ${msg}`);
+    const error = new ApiError(
+      0,
+      `Backend server unreachable (${API_BASE_URL}). Start it with dev.cmd, or check VITE_API_BASE_URL. (${msg})`,
+      BACKEND_UNREACHABLE,
+    );
+    broadcast(error);
+    throw error;
   }
 
   if (!response.ok) {
@@ -112,9 +142,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       // Body not JSON
     }
     const error = new ApiError(response.status, errorDetail, code, requestId);
-    if (response.status === 401 || code === 'migration_pending') {
-      window.dispatchEvent(new CustomEvent(API_ERROR_EVENT, { detail: error }));
-    }
+    if (response.status === 401 || (code && APP_WIDE_CODES.has(code))) broadcast(error);
     throw error;
   }
 
@@ -158,6 +186,8 @@ interface BackendWorkforce {
   expected_monthly_salary?: number;
   salary_expectation_monthly_usd?: number;
   currency?: string;
+  /** Free-form role details stored with the role (language, qualification…). */
+  details?: Record<string, unknown> | null;
   created_at?: string;
 }
 
@@ -196,7 +226,9 @@ export function mapBackendWorkforceToRoleRequirement(wf: BackendWorkforce): Role
     preference: (wf.preference || wf.hiring_preference || 'Local employee') as RoleRequirement['preference'],
     workMode: (wf.work_mode || 'On-site') as RoleRequirement['workMode'],
     salaryExpectationMonthlyUSD: Number(wf.salary_expectation_monthly_usd ?? wf.expected_monthly_salary ?? 0),
-    languages: ['English'],
+    languages: Array.isArray(wf.details?.languages) ? (wf.details!.languages as string[]) : ['English'],
+    languageRequirement: typeof wf.details?.languageRequirement === 'string' ? wf.details.languageRequirement : undefined,
+    qualification: typeof wf.details?.qualification === 'string' ? wf.details.qualification : undefined,
   };
 }
 
@@ -266,6 +298,12 @@ function toSnapshotPayload(plan: ExpansionPlan) {
       industry: profile.industry,
       business_scale: profile.companySize || null,
       expansion_objective: plan.objectives?.[0] || null,
+      business_model: profile.businessModel || null,
+      annual_revenue_usd: Number.isFinite(profile.annualRevenueUSD) && profile.annualRevenueUSD >= 0 ? profile.annualRevenueUSD : null,
+      employee_count:
+        Number.isInteger(profile.currentEmployees) && profile.currentEmployees >= 0 ? profile.currentEmployees : null,
+      // The API accepts only http(s) URLs; anything else is left unset rather than rejected.
+      website: normaliseWebsite(profile.website),
     },
     title: plan.name,
     target_country_code: (plan.targetCountryCode || 'SG').toUpperCase(),
@@ -293,6 +331,11 @@ function toSnapshotPayload(plan: ExpansionPlan) {
       work_mode: w.workMode || 'On-site',
       expected_monthly_salary: w.salaryExpectationMonthlyUSD || 0,
       currency: 'USD', // the UI captures salaries in USD
+      details: {
+        ...(w.languageRequirement ? { languageRequirement: w.languageRequirement } : {}),
+        ...(w.qualification ? { qualification: w.qualification } : {}),
+        ...(w.languages?.length ? { languages: w.languages } : {}),
+      },
     })),
   };
 }
@@ -304,11 +347,11 @@ function toSnapshotPayload(plan: ExpansionPlan) {
 export const ApiService = {
   // Health
   async getHealth(): Promise<{ status: string; service: string; version: string }> {
-    return request('/health');
+    return request(HEALTH_PATH);
   },
 
   async getDatabaseHealth(): Promise<{ status: string; database: string; detail?: string }> {
-    return request('/health/database');
+    return request(READINESS_PATH);
   },
 
   // Companies
@@ -377,6 +420,11 @@ export const ApiService = {
   },
 
   // Plans
+  /** Counts of saved work for a plan; the workflow derives step completion from it. */
+  async getPlanProgress(planId: string): Promise<PlanProgress> {
+    return request<PlanProgress>(`/api/v1/plans/${planId}/progress`);
+  },
+
   async getPlans(companyId?: string): Promise<ExpansionPlan[]> {
     const endpoint = companyId ? `/api/v1/plans?company_id=${companyId}` : '/api/v1/plans';
     const list = await request<BackendPlan[]>(endpoint);
@@ -684,11 +732,15 @@ export const ApiService = {
   // Analytics: risk, Monte Carlo, reports, documents
   // ---------------------------------------------------------------------------
   async assessRisk(planId: string, countryCode: string): Promise<RiskAssessmentResponse> {
-    return request<RiskAssessmentResponse>(`/api/v1/plans/${planId}/risk?country=${encodeURIComponent(countryCode)}`, { method: 'POST' });
+    const res = await request<RiskAssessmentResponse>(`/api/v1/plans/${planId}/risk?country=${encodeURIComponent(countryCode)}`, { method: 'POST' });
+    artifactsChanged();
+    return res;
   },
 
   async runSimulation(planId: string, body: SimulationRequestBody): Promise<SimulationResponse> {
-    return request<SimulationResponse>(`/api/v1/plans/${planId}/simulations`, { method: 'POST', body: JSON.stringify(body) });
+    const res = await request<SimulationResponse>(`/api/v1/plans/${planId}/simulations`, { method: 'POST', body: JSON.stringify(body) });
+    artifactsChanged();
+    return res;
   },
 
   async downloadReport(planId: string, format: 'pdf' | 'csv'): Promise<Blob> {
@@ -697,20 +749,24 @@ export const ApiService = {
     if (token) headers.set('Authorization', `Bearer ${token}`);
     const ws = getActiveWorkspaceId();
     if (token && ws) headers.set('X-Workspace-ID', ws);
-    const res = await fetch(`${API_BASE_URL}/api/v1/plans/${planId}/report?format=${format}`, { headers });
+    const res = await fetch(apiUrl(`/api/v1/plans/${planId}/report?format=${format}`), { headers });
     if (!res.ok) {
       let msg = `HTTP ${res.status}`;
       try { msg = (await res.json()).detail ?? msg; } catch { /* not JSON */ }
       throw new ApiError(res.status, String(msg));
     }
-    return res.blob();
+    const blob = await res.blob();
+    artifactsChanged();
+    return blob;
   },
 
   async uploadDocument(file: File, planId?: string): Promise<UploadedDocumentResponse> {
     const form = new FormData();
     form.append('file', file);
     if (planId) form.append('plan_id', planId);
-    return request<UploadedDocumentResponse>('/api/v1/documents', { method: 'POST', body: form });
+    const res = await request<UploadedDocumentResponse>('/api/v1/documents', { method: 'POST', body: form });
+    artifactsChanged();
+    return res;
   },
 
   async listDocuments(): Promise<UploadedDocumentResponse[]> {
@@ -718,10 +774,12 @@ export const ApiService = {
   },
 
   async reviewDocument(id: string, decision: 'applied' | 'rejected', acceptedFields: Record<string, unknown>): Promise<UploadedDocumentResponse> {
-    return request<UploadedDocumentResponse>(`/api/v1/documents/${id}/review`, {
+    const res = await request<UploadedDocumentResponse>(`/api/v1/documents/${id}/review`, {
       method: 'POST',
       body: JSON.stringify({ decision, accepted_fields: acceptedFields }),
     });
+    artifactsChanged();
+    return res;
   },
 
   async queryRegulatoryAssistant(payload: {
