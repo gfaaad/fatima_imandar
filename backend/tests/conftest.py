@@ -101,5 +101,9 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 def _no_live_photon():
     """Tests never call the live Photon fallback; individual tests patch it when they need results."""
     from unittest.mock import AsyncMock, patch
-    with patch("app.services.osm_service._photon_elements", new_callable=AsyncMock, return_value=None):
+    from app.services import osm_service
+    osm_service._endpoint_down.clear()
+    osm_service._geocode_cache.clear()
+    with patch("app.services.osm_service._photon_elements", new_callable=AsyncMock, return_value=None), \
+         patch("app.services.osm_service.BACKOFF_S", 0):
         yield

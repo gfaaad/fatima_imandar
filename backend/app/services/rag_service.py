@@ -159,7 +159,9 @@ def _get_collection(country_code: str):
                 collection = None
         except Exception:
             collection = None
-    _collections[country_code] = collection
+    # Only a usable handle is remembered: an index that is missing now may be mid-rebuild.
+    if collection is not None:
+        _collections[country_code] = collection
     return collection
 
 
@@ -201,6 +203,7 @@ def supported_countries() -> List[str]:
 
 
 # --------------------------------------------------------------------------- documents
+MIN_PREAMBLE_CHARS = 200
 _HEADER_KEYS = {"TITLE", "SOURCE_URL", "AUTHORITY", "RETRIEVED_AT", "EFFECTIVE_DATE"}
 _SECTION_BANNER = re.compile(r"={10,}\s*\n(\d+\.\s+[^\n]+)\s*\n={10,}")
 _URL = re.compile(r"https?://[^\s)\]>\"']+")
@@ -238,12 +241,18 @@ def split_sections(body: str, default_title: str) -> List[Tuple[str, str]]:
     starts = [m.start() for m in heading.finditer(body)]
     if not starts:
         return [(default_title, body.strip())]
+    # A page heading alone is not a passage: keep it with the first section it introduces.
+    heading_end = starts[0]
+    if 0 < heading_end and len(body[:heading_end].strip()) < MIN_PREAMBLE_CHARS:
+        starts[0] = 0
     sections = []
     if starts[0] > 0 and body[: starts[0]].strip():
         sections.append((default_title, body[: starts[0]].strip()))
     for a, b in zip(starts, starts[1:] + [len(body)]):
         block = body[a:b].strip()
-        title = block.splitlines()[0].lstrip("#").strip()[:120]
+        title = body[max(a, heading_end):b].strip().splitlines()[0].lstrip("#").strip()[:120]
+        if a < heading_end:
+            title = f"{default_title}, {title}"
         sections.append((title, block))
     return sections
 
@@ -327,8 +336,16 @@ def _vector_search(country_code: str, query: str, top_k: int) -> Optional[List[D
         return None
     try:
         embedding = model.encode([query], normalize_embeddings=True).tolist()
-        res = collection.query(query_embeddings=embedding, n_results=top_k,
-                               include=["documents", "metadatas", "distances"])
+        ask = dict(query_embeddings=embedding, n_results=top_k, include=["documents", "metadatas", "distances"])
+        try:
+            res = collection.query(**ask)
+        except Exception:
+            # The index may have been rebuilt since this handle was opened; reopen it once.
+            reset_collection_cache(country_code)
+            collection = _get_collection(country_code)
+            if collection is None:
+                raise
+            res = collection.query(**ask)
     except Exception as exc:
         logger.warning("Vector query failed for %s, using keyword fallback: %s", country_code, exc)
         return None

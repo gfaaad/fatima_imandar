@@ -34,7 +34,7 @@
 
 .cl-field select.form-input { width: 210px; }
 
-.cl-demo { align-self: center; margin-top: 18px; }
+.cl-field .cl-radius { width: 90px; }
 
 .cl-layout {
   display: grid;
@@ -43,9 +43,15 @@
   height: 640px;
 }
 
+.cl-map-wrap {
+  position: relative;
+  min-width: 0;
+  isolation: isolate; /* keep Leaflet's z-indexes below the page's menus */
+}
+
 .cl-map {
   position: relative;
-  display: flex;
+  height: 100%;
   border: 1px solid var(--ds-rule);
   border-radius: 6px;
   overflow: hidden;
@@ -55,7 +61,6 @@
 .cl-map__canvas {
   width: 100%;
   height: 100%;
-  min-height: 480px;
 }
 
 .cl-legend {
@@ -86,6 +91,7 @@
 
 .cl-dot--hub { background: #003e8f; }
 .cl-dot--biz { background: #8f5e01; }
+.cl-dot--other { background: #7d8896; }
 
 .cl-pick {
   position: absolute;
@@ -112,17 +118,43 @@
 
 .cl-meta { margin: 0 0 12px; }
 
-.cl-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  margin-bottom: 12px;
-  border-radius: 7px;
-  background: #eef1f5;
+.cl-category { margin-bottom: 12px; }
+.cl-field.cl-category select.form-input { width: 100%; }
+
+.cl-tile-error {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  z-index: 1000;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--ds-rule-strong);
+  border-radius: 4px;
+  background: #fff;
+  font-size: 12px;
+  transform: translateX(-50%);
 }
 
-.cl-chips .ds-seg__btn { padding: 4px 9px; font-size: 12px; }
+.cl-pin { display: flex; align-items: center; justify-content: center; }
+.cl-pin .cl-dot { width: 13px; height: 13px; border-width: 2px; }
+.cl-pin .cl-dot--hub { width: 17px; height: 17px; }
+
+.cl-popup { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.cl-popup strong { font-size: 13px; }
+.cl-popup small { color: var(--ds-muted); }
+
+.cl-stats, .cl-compare { margin-top: 28px; }
+
+.cl-stats__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 20px;
+  margin: 0;
+}
+
+.cl-stats__grid dt { font-size: 12px; color: var(--ds-muted); }
+.cl-stats__grid dd { margin: 2px 0 0; font-size: 13px; }
 
 .cl-list {
   flex: 1;
@@ -168,6 +200,16 @@
 
 @media (max-width: 1000px) {
   .cl-layout { grid-template-columns: 1fr; height: auto; }
-  .cl-map { height: 420px; }
+  .cl-map-wrap { height: 420px; }
   .cl-list { max-height: 360px; }
+}
+
+@media (max-width: 600px) {
+  .cl-toolbar .cl-field,
+  .cl-toolbar .form-input,
+  .cl-toolbar select.form-input,
+  .cl-search { width: 100%; }
+  .cl-search { justify-content: center; }
+  .cl-map-wrap { height: 360px; }
+  .cl-legend { left: 56px; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
 }

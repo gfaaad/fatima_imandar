@@ -18,7 +18,7 @@ export const TaxView: React.FC = () => {
         subtitle="Corporate tax, indirect tax, dividend withholding and startup incentives."
       />
 
-      <DisclaimerBanner countryCode={country.code} />
+      <DisclaimerBanner />
 
       <div className="ds-metrics">
         <Metric

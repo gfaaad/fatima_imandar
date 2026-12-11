@@ -39,8 +39,9 @@ export const ReportView: React.FC = () => {
             Server-generated report for {activePlan.profile.name || 'your company'}.
             <InfoTip label="What the report contains">
               <p>
-                Plan inputs, workforce, factor weights, and the latest stored risk assessment and simulation, if you
-                have run them. Every figure keeps its source and basis label.
+                Plan inputs, workforce, the latest stored risk assessment and simulation for the target country, a
+                comparison of the selected countries, and the official sources to check. Run the risk assessment and the
+                simulation for each country first to fill in the comparison.
               </p>
             </InfoTip>
           </>

@@ -34,6 +34,7 @@ class CompetitorSearchResponse(BaseModel):
     provider: str = Field(..., description="Provider used for this search ('google' or 'osm')")
     retrieved_at: str = Field(..., description="ISO 8601 UTC timestamp of retrieval")
     cached: bool = Field(False, description="Whether response was served from cache")
+    stale: bool = Field(False, description="True when every provider was down and an older saved result is shown")
     notice: str = Field(
         ...,
         description="Transparency note on data scope, provider terms, and non-exhaustive coverage"

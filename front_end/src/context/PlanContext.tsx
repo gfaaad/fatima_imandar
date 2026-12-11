@@ -151,7 +151,7 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const adoptPlan = useCallback(
     (plan: ExpansionPlan) => {
       applyPlan(plan);
-      setSelectedCountryCode(plan.targetCountryCode);
+      setSelectedCountryCode(plan.targetCountryCode || 'SG');
       setCurrency(plan.profile.homeCurrency);
     },
     [applyPlan],

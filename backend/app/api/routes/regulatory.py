@@ -7,9 +7,10 @@
 import logging
 from typing import List
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 
+from app.core.auth import Principal, get_principal, require_session
 from app.schemas.regulatory import (
     RegulatoryCoverageItem,
     RegulatoryQueryRequest,
@@ -22,7 +23,8 @@ logger = logging.getLogger("argus.api.regulatory")
 router = APIRouter(prefix="/regulatory", tags=["Regulatory RAG"])
 
 
-@router.post("/query", response_model=RegulatoryQueryResponse, summary="Query the regulatory knowledge base")
+@router.post("/query", response_model=RegulatoryQueryResponse, summary="Query the regulatory knowledge base",
+             dependencies=[Depends(require_session)])  # spends Gemini quota
 async def query_regulatory(payload: RegulatoryQueryRequest) -> RegulatoryQueryResponse:
     # Embedding + Gemini calls are blocking; keep them off the event loop.
     result = await run_in_threadpool(
@@ -44,12 +46,10 @@ import uuid as _uuid  # noqa: E402
 from datetime import datetime as _dt, timezone as _tz  # noqa: E402
 from typing import Literal, Optional  # noqa: E402
 
-from fastapi import Depends  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from app.core.auth import Principal, get_principal  # noqa: E402
 from app.core.errors import NotFoundError  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.models.platform import RegulatoryChange, RegulatorySource  # noqa: E402

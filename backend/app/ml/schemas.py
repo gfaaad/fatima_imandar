@@ -5,7 +5,7 @@ and model metadata inspection.
 """
 
 import re
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Literal, Optional, Any
 from pydantic import BaseModel, Field, field_validator
 
 from app.ml.config import SUPPORTED_BUSINESS_MODELS, SUPPORTED_INDUSTRIES
@@ -57,6 +57,10 @@ class MlProfileRequest(BaseModel):
     annual_revenue: float = Field(100000.0, ge=0.0, description="Annual revenue in USD", json_schema_extra={"example": 250000.0})
     budget: float = Field(50000.0, ge=0.0, description="Allocated expansion budget in USD", json_schema_extra={"example": 75000.0})
     timeline_months: int = Field(6, ge=1, le=60, description="Planned expansion horizon in months", json_schema_extra={"example": 6})
+    total_foreign_workers: Optional[int] = Field(None, ge=0, le=10000, description="Planned hires from abroad (omit if not planned yet)")
+    total_local_workers: Optional[int] = Field(None, ge=0, le=10000, description="Planned local hires (omit if not planned yet)")
+    company_size: Optional[str] = Field(None, max_length=40, description="Size band, e.g. '11-50 employees'")
+    work_mode: Optional[Literal["On-site", "Hybrid", "Remote"]] = Field(None, description="Dominant work mode of the planned team")
     target_market: Optional[str] = Field(None, description="Target customer segment")
     target_customers: Optional[str] = Field(None, description="Specific target customer profile")
     strategic_goals: Optional[str] = Field("market_expansion", description="Primary expansion objective")

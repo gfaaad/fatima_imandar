@@ -134,7 +134,7 @@ export const SavedPlansModal: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    Target: <strong>{plan.targetCountryCode}</strong> • Budget: {CurrencyService.format(plan.profile.expansionBudgetHomeCurrency, plan.profile.homeCurrency)} • Created: {plan.createdAt}
+                    Target: <strong>{plan.targetCountryCode || 'not chosen'}</strong> • Budget: {CurrencyService.format(plan.profile.expansionBudgetHomeCurrency, plan.profile.homeCurrency)} • Created: {plan.createdAt}
                   </div>
                 </div>
               );

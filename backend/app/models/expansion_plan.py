@@ -48,8 +48,7 @@ class ExpansionPlan(Base):
     )
     target_country_code: Mapped[Optional[str]] = mapped_column(
         sa.Text,
-        nullable=True,
-        default="SG",
+        nullable=True,  # no default: SQLAlchemy would turn an unchosen country into it
     )
     budget: Mapped[Optional[float]] = mapped_column(
         sa.Numeric(14, 2),

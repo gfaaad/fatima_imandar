@@ -182,3 +182,14 @@ def test_snapshot_keeps_role_details(client):
                                  "details": {"languageRequirement": "Arabic", "qualification": "MBA"}}])
     saved = client.put(f"/api/v1/plans/{plan_id}/snapshot", json=body).json()["plan"]
     assert saved["workforce"][0]["details"] == {"languageRequirement": "Arabic", "qualification": "MBA"}
+
+
+def test_snapshot_accepts_step_one_without_a_target_country(client):
+    """Regression: the form's first save has no country yet and was rejected, so no new plan could be started."""
+    pid = str(uuid.uuid4())
+    body = {"company": {"name": "Draft Co", "headquarters_country": "India", "industry": "FinTech"},
+            "title": "Draft", "target_country_code": None, "currency": "USD", "current_step": 2}
+    r = client.put(f"/api/v1/plans/{pid}/snapshot", json=body)
+    assert r.status_code in (200, 201), r.text
+    assert client.get(f"/api/v1/plans/{pid}").json()["target_country_code"] is None
+    assert client.put(f"/api/v1/plans/{pid}/snapshot", json={**body, "target_country_code": ""}).status_code == 422

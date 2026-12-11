@@ -1,5 +1,6 @@
 import { RegulatoryMonitorPanel } from './RegulatoryMonitorPanel';
 import React, { useEffect, useState } from 'react';
+import { AnswerText } from '../common/AnswerText';
 import { usePlan } from '../../context/PlanContext';
 import {
   ApiService,
@@ -177,7 +178,7 @@ export const RegulationsView: React.FC = () => {
               <span>{ragResult.notice}</span>
             </p>
           )}
-          <div className="rg-answer">{ragResult.answer}</div>
+          <div className="rg-answer"><AnswerText text={ragResult.answer} /></div>
 
           {ragResult.chunks.length > 0 && (
             <>

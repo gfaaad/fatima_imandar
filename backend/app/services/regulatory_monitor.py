@@ -98,8 +98,9 @@ def seed_sources(db: Session) -> int:
     return added
 
 
-def extract_text(html: str) -> str:
-    soup = BeautifulSoup(html, "html.parser")
+def extract_text(html: str | bytes, charset: Optional[str] = None) -> str:
+    """Readable text. Pass bytes so a charset declared only inside the page is honoured."""
+    soup = BeautifulSoup(html, "html.parser", from_encoding=charset if isinstance(html, bytes) else None)
     for tag in soup(["script", "style", "noscript", "nav", "header", "footer", "form", "svg", "iframe"]):
         tag.decompose()
     root = soup.find("main") or soup.find(id=re.compile("content|main", re.I)) or soup.body or soup
@@ -130,7 +131,7 @@ def fetch_source(url: str) -> Dict[str, Any]:
         return {"ok": False, "error": f"http:{r.status_code}", "status": r.status_code}
     if "html" not in r.headers.get("content-type", "html"):
         return {"ok": False, "error": "unsupported_content_type", "status": r.status_code}
-    text = extract_text(r.text)
+    text = extract_text(r.content, r.charset_encoding)
     low = text[:600].lower()
     if len(text) < MIN_CONTENT_CHARS or any(m in low for m in _BLOCK_MARKERS):
         return {"ok": False, "error": "no_content_or_bot_wall", "status": r.status_code}
@@ -204,7 +205,10 @@ def check_source(db: Session, source: RegulatorySource, reindex: bool = True) ->
 
     outcome = "baseline"
     notified = 0
-    if previous is not None and previous.content_hash != digest:
+    # Text stored before page charsets were honoured holds replacement characters; re-reading it
+    # correctly is a repair on our side, not a change by the authority, so nobody is alerted.
+    repaired = previous is not None and "\ufffd" in previous.content_text and "\ufffd" not in text
+    if previous is not None and previous.content_hash != digest and not repaired:
         diff = list(difflib.unified_diff(previous.content_text.splitlines(), text.splitlines(), lineterm="", n=1))
         added = sum(1 for d in diff if d.startswith("+") and not d.startswith("+++"))
         removed = sum(1 for d in diff if d.startswith("-") and not d.startswith("---"))

@@ -5,6 +5,7 @@ import { SetPasswordView } from './SetPasswordView';
 
 const updatePassword = vi.fn().mockResolvedValue(null);
 vi.mock('../../auth/AuthContext', () => ({
+  MIN_PASSWORD_LENGTH: 6,
   useAuth: () => ({ updatePassword, signOut: vi.fn(), email: 'a@example.com' }),
 }));
 

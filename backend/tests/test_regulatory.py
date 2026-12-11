@@ -2,6 +2,8 @@
 
 from fastapi.testclient import TestClient
 
+from app.services import rag_service, regulatory_monitor
+
 
 def test_query_regulatory_singapore(client: TestClient):
     """Verify statutory document retrieval and grounded answer for Singapore."""
@@ -53,3 +55,14 @@ def test_query_regulatory_validation_error(client: TestClient):
     }
     response = client.post("/api/v1/regulatory/query", json=payload)
     assert response.status_code == 422
+
+
+def test_page_heading_stays_with_its_first_section():
+    body = "Table of contents\nCorporate Income Tax Act\n§ 23\nTax rate\nThe tax is 15 percent."
+    sections = rag_service.split_sections(body, "Corporate Income Tax Act")
+    assert sections == [("Corporate Income Tax Act, § 23", body)]
+
+
+def test_charset_declared_only_in_the_page_is_honoured():
+    page = '<html><head><meta charset="iso-8859-1"></head><body><p>Körperschaftsteuer § 23</p></body></html>'
+    assert regulatory_monitor.extract_text(page.encode("iso-8859-1")) == "Körperschaftsteuer § 23"

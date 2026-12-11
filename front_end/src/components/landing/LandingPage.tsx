@@ -10,7 +10,6 @@ import {
   ArrowRight,
   ShieldCheck,
   TrendingUp,
-  CheckCircle2,
   ChevronRight,
   Compass,
   AlertTriangle,
@@ -535,12 +534,12 @@ export const LandingPage: React.FC = () => {
             <div className="live-preview-header">
               <div>
                 <div className="live-preview-tag">
-                  <span className="live-dot" /> LIVE PUBLIC DATA FEEDS
+                  PUBLIC DATA SOURCES
                 </div>
-                <h3 className="live-preview-title">Real-Time Data Health & Reference Status</h3>
+                <h3 className="live-preview-title">Where the figures come from</h3>
               </div>
               <div className="live-preview-attribution">
-                Updated automatically via World Bank, OpenStreetMap & ECB
+                World Bank figures are annual; exchange rates are daily references
               </div>
             </div>
 
@@ -551,13 +550,11 @@ export const LandingPage: React.FC = () => {
                   <Globe size={18} color="#003E8F" />
                   <span className="feed-name">World Bank Indicators API</span>
                 </div>
-                <div className="feed-status-badge success">
-                  <CheckCircle2 size={12} /> Active & Caching (24h)
-                </div>
+                <div className="feed-status-badge">{isLoadingEconomic ? 'Loading' : economicError ? 'Unavailable now' : 'Loaded'} · cached for 24 hours</div>
                 <div className="feed-details">
                   <div>Coverage: <strong>Singapore, UAE, Germany</strong></div>
                   <div>Metrics: <strong>GDP, GDP/Capita, Population, Inflation</strong></div>
-                  <div>Latest Observation: <strong>2024–2025 Series</strong></div>
+                  <div>Latest Observation: <strong>{economicData.SG?.indicators?.gdp?.year ?? 'Unavailable'} (Singapore GDP)</strong></div>
                 </div>
               </div>
 
@@ -565,14 +562,12 @@ export const LandingPage: React.FC = () => {
               <div className="feed-card">
                 <div className="feed-header">
                   <MapPin size={18} color="#8F5E01" />
-                  <span className="feed-name">OpenStreetMap Overpass API</span>
+                  <span className="feed-name">OpenStreetMap</span>
                 </div>
-                <div className="feed-status-badge success">
-                  <CheckCircle2 size={12} /> Active & Caching (15m)
-                </div>
+                <div className="feed-status-badge">Searched on request · cached for 30 minutes</div>
                 <div className="feed-details">
-                  <div>Coverage: <strong>Global Bounding Boxes & Cities</strong></div>
-                  <div>Categories: <strong>IT, Financial, Logistics, Industrial, HQ</strong></div>
+                  <div>Coverage: <strong>Cities in Singapore, UAE and Germany</strong></div>
+                  <div>Categories: <strong>Matched to your industry</strong></div>
                   <div>License: <strong>Open Database License (ODbL)</strong></div>
                 </div>
               </div>
@@ -583,13 +578,11 @@ export const LandingPage: React.FC = () => {
                   <TrendingUp size={18} color="#059669" />
                   <span className="feed-name">European Central Bank / Frankfurter</span>
                 </div>
-                <div className="feed-status-badge success">
-                  <CheckCircle2 size={12} /> Active & Caching (1h)
-                </div>
+                <div className="feed-status-badge">{fxRates ? 'Loaded' : 'Not loaded'} · cached for 1 hour</div>
                 <div className="feed-details">
-                  <div>Base: <strong>{fxRates?.base || 'USD'} Reference</strong></div>
-                  <div>Sample: <strong>1 USD = {fxRates?.rates?.SGD || '1.28'} SGD · {fxRates?.rates?.EUR || '0.89'} EUR · 3.6725 AED</strong></div>
-                  <div>Rate Date: <strong>{fxRates?.date || new Date().toISOString().split('T')[0]}</strong></div>
+                  <div>Base: <strong>{fxRates?.base ?? '—'}</strong></div>
+                  <div>Sample: <strong>{fxRates ? `1 ${fxRates.base} = ${fxRates.rates.SGD ?? '—'} SGD · ${fxRates.rates.EUR ?? '—'} EUR` : 'Unavailable'}</strong></div>
+                  <div>Rate Date: <strong>{fxRates?.date ?? 'Unavailable'}</strong></div>
                 </div>
               </div>
             </div>

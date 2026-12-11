@@ -84,7 +84,7 @@ def calculate_rule_based_teacher_score(
     # ============================================================
     # Approximate 1st year cost baseline matching costCalculator.ts
     annual_salary_per_head = 45000.0 if country_code == "SG" else (36000.0 if country_code == "AE" else 52000.0)
-    est_workforce_cost = max(1, foreign_workers + int(profile.get("total_local_workers", 2))) * annual_salary_per_head
+    est_workforce_cost = max(1, foreign_workers + int(2 if profile.get("total_local_workers") is None else profile["total_local_workers"])) * annual_salary_per_head
     est_setup_ops = 28000.0 if country_code == "SG" else (24000.0 if country_code == "AE" else 32000.0)
     first_year_total_est = est_setup_ops + (est_workforce_cost * 0.4)  # amortized early-phase commitment
 

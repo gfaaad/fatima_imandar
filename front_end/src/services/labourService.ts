@@ -511,6 +511,16 @@ export class LabourService {
     return Math.round((tier.min + tier.max) / 2);
   }
 
+  /** Foreign hires in Singapore whose role usually needs an S Pass or Work Permit, which carry a levy. */
+  public static countLevyWorkers(requirements: RoleRequirement[]): number {
+    return requirements.reduce((sum, req) => {
+      if (/Employment Pass|\bEP\b/.test(this.getRoleBenchmark('SG', req.role).recommendedPassType)) return sum;
+      if (req.preference === 'Local employee' || req.preference === 'Local worker') return sum;
+      const foreign = req.preference === 'Foreign employee' || req.preference === 'Foreign worker';
+      return sum + (foreign ? req.count : Math.floor(req.count / 2));
+    }, 0);
+  }
+
   public static assessWorkforceFeasibility(countryCode: string, requirements: RoleRequirement[]): WorkforceFeasibilitySummary {
     let totalEmployees = 0;
     let totalLocalDesired = 0;

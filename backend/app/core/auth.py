@@ -229,6 +229,20 @@ def get_principal(
     return principal
 
 
+def require_session(credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer)) -> None:
+    """Signed-in callers only, for routes that spend third-party quota or write server files.
+
+    Checks the token without touching the database, so these routes keep working through a
+    database outage. No effect in development mode.
+    """
+    if not settings.auth_enabled:
+        return
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise AuthError()
+    if verify_token(credentials.credentials).get("role") not in (None, "authenticated"):
+        raise AuthError("Token is not a user session.")
+
+
 def require_role(min_role: str):
     """Dependency factory: caller must hold min_role in the active workspace."""
 

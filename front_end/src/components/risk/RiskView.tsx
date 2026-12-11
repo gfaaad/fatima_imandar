@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
+import { COUNTRIES_DATA } from '../../data/countriesData';
 import { ApiService, type RiskAssessmentResponse } from '../../services/apiService';
 import { safeHttpUrl } from '../../utils/safe';
 import { ErrorNote, PlanRequired } from '../common/PlanRequired';
-import { PageHeader, Section, Metric, InfoTip } from '../ui/primitives';
+import { CountrySwitch, PageHeader, Section, Metric, InfoTip } from '../ui/primitives';
 
 const BASIS_LABEL: Record<string, string> = {
   measured: 'Measured',
@@ -20,8 +21,14 @@ const BASIS_SRC: Record<string, string> = {
 const bandTone = (band: string | null) =>
   band === 'high' || band === 'severe' ? 'ds-neg' : band === 'moderate' ? 'ds-warn' : band ? 'ds-pos' : 'ds-faint';
 
+/** Remounts per country, so one country's result never shows under another's name. */
 export const RiskView: React.FC = () => {
   const { selectedCountryCode } = usePlan();
+  return <RiskPanel key={selectedCountryCode} />;
+};
+
+const RiskPanel: React.FC = () => {
+  const { selectedCountryCode, setSelectedCountryCode } = usePlan();
   const [result, setResult] = useState<RiskAssessmentResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +48,7 @@ export const RiskView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title={`Risk assessment — ${selectedCountryCode}`}
+        title={`Risk assessment — ${COUNTRIES_DATA[selectedCountryCode]?.name ?? selectedCountryCode}`}
         subtitle={
           <>
             Eight risk categories scored 0 (lowest) to 100.
@@ -52,6 +59,13 @@ export const RiskView: React.FC = () => {
               </p>
             </InfoTip>
           </>
+        }
+        actions={
+          <CountrySwitch
+            value={selectedCountryCode}
+            onChange={setSelectedCountryCode}
+            options={['SG', 'AE', 'DE'].map((code) => ({ code, label: COUNTRIES_DATA[code].name, flag: COUNTRIES_DATA[code].flag }))}
+          />
         }
       />
       <PlanRequired>

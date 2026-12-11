@@ -424,21 +424,8 @@ body {
 
 /* Leaflet Navy Map Container */
 .leaflet-container {
-  background-color: #14243A !important;
-  font-family: var(--font-sans) !important;
-  border-radius: var(--radius-md);
-}
-
-.leaflet-popup-content-wrapper {
-  background-color: #14243A !important;
-  color: #FFFFFF !important;
-  border: 1px solid #ADD0FF !important;
-  border-radius: var(--radius-sm) !important;
-  box-shadow: var(--shadow-lg) !important;
-}
-
-.leaflet-popup-tip {
-  background-color: #14243A !important;
+  background-color: #e9edf2;
+  font-family: var(--font-sans);
 }
 
 /* ==============================================================================

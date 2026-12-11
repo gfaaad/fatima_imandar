@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { explainAuthError, type AuthProblem } from './authMessages';
 import { authEnabled, setActiveWorkspaceId, supabase } from './supabaseClient';
 
 interface AuthContextValue {
@@ -7,14 +8,24 @@ interface AuthContextValue {
   ready: boolean;
   session: Session | null;
   email: string | null;
-  signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (email: string, password: string) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<AuthProblem | null>;
+  signUp: (email: string, password: string) => Promise<SignUpOutcome>;
+  resendConfirmation: (email: string) => Promise<string | null>;
   resetPassword: (email: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   /** True after the user returns from a password-reset e-mail; they must set a new password. */
   recovering: boolean;
   updatePassword: (password: string) => Promise<string | null>;
 }
+
+/** Smallest password Supabase accepts by default; the app adds no stricter rule of its own. */
+export const MIN_PASSWORD_LENGTH = 6;
+
+export type SignUpOutcome =
+  | { status: 'signed_in' }
+  | { status: 'confirm_email' }
+  | { status: 'already_registered' }
+  | { status: 'error'; problem: AuthProblem };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -43,19 +54,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) return 'Authentication is not configured.';
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? error.message : null;
+    if (!supabase) return { message: 'Authentication is not configured.' };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    return explainAuthError(error);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string) => {
-    if (!supabase) return 'Authentication is not configured.';
-    const { error } = await supabase.auth.signUp({
-      email,
+  const signUp = useCallback(async (email: string, password: string): Promise<SignUpOutcome> => {
+    if (!supabase) return { status: 'error', problem: { message: 'Authentication is not configured.' } };
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: { emailRedirectTo: window.location.origin },
     });
-    return error ? error.message : null;
+    if (error) {
+      const problem = explainAuthError(error)!;
+      return /already exists/.test(problem.message) ? { status: 'already_registered' } : { status: 'error', problem };
+    }
+    // With e-mail confirmation off, Supabase returns a session: the user is signed in at once.
+    if (data.session) return { status: 'signed_in' };
+    // Supabase hides existing accounts by answering with a user that has no identities.
+    if (data.user && (data.user.identities ?? []).length === 0) return { status: 'already_registered' };
+    return { status: 'confirm_email' };
+  }, []);
+
+  const resendConfirmation = useCallback(async (email: string) => {
+    if (!supabase) return 'Authentication is not configured.';
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: window.location.origin },
+    });
+    return error ? explainAuthError(error)!.message : null;
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
@@ -85,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: session?.user.email ?? null,
         signIn,
         signUp,
+        resendConfirmation,
         resetPassword,
         signOut,
         recovering,

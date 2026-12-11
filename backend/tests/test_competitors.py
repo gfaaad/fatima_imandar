@@ -318,4 +318,114 @@ def test_osm_falls_back_to_photon_when_overpass_down():
     data = response.json()
     assert data["provider"].startswith("OpenStreetMap via Photon")
     assert data["results"][0]["name"] == "Acme Software Pte Ltd"
-    assert "lower bound" in data["notice"]
+    assert "Overpass servers were unavailable" in data["notice"]
+
+
+# ---------------------------------------------------------------------------
+# Place resolution, industry matching and provider resilience
+# ---------------------------------------------------------------------------
+
+def _overpass(elements):
+    return httpx.Response(200, json={"elements": elements}, request=httpx.Request("POST", "https://overpass-api.de"))
+
+
+def _photon(features, status=200):
+    return httpx.Response(status, json={"features": features}, request=httpx.Request("GET", "https://photon.komoot.io"))
+
+
+def _place(name, code, lat, lng, kind="city"):
+    return {"properties": {"name": name, "countrycode": code, "osm_value": kind},
+            "geometry": {"coordinates": [lng, lat]}}
+
+
+def test_city_outside_the_presets_is_geocoded_not_replaced():
+    """Regression: Stuttgart used to show Munich's businesses labelled as Stuttgart."""
+    hit = _photon([_place("Stuttgart", "US", 34.5, -91.55), _place("Stuttgart", "DE", 48.7784, 9.18)])
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock, return_value=hit), \
+         patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=_overpass([])):
+        data = client.get("/api/v1/competitors/search?country=DE&city=Stuttgart").json()
+    assert data["search_center"] == {"lat": 48.7784, "lng": 9.18}
+    assert data["search_area"] == "Stuttgart, Germany"
+
+
+def test_city_in_another_country_or_unknown_is_refused():
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock, return_value=_photon([_place("London", "GB", 51.5, -0.12)])):
+        r = client.get("/api/v1/competitors/search?country=DE&city=London")
+    assert r.status_code == 404 and r.json()["code"] == "place_not_found"
+    assert client.get("/api/v1/competitors/search?country=Atlantis").status_code == 404
+
+
+def test_coordinates_are_validated():
+    assert client.get("/api/v1/competitors/search?country=SG&lat=99&lng=10").status_code == 422
+    assert client.get("/api/v1/competitors/search?country=SG&lat=1.3").status_code == 422
+
+
+def test_industry_matching_uses_whole_words():
+    from app.services.industry_taxonomy import matches_industry, profile_for
+    it_firm = {"office": "it"}
+    assert matches_industry(it_firm, "Foo GmbH", "Software / SaaS")
+    for other in ("Retail", "Food / Hospitality", "Healthcare", "Logistics"):
+        assert not matches_industry(it_firm, "Foo GmbH", other), other
+    assert not matches_industry({"office": "company"}, "Emirates Airlines Dubai", "AI / Software")
+    assert matches_industry({"office": "company"}, "Gulf AI", "Software / SaaS")
+    assert matches_industry({"shop": "clothes"}, "Zara", "Retail")
+    assert profile_for("FinTech").key == "fintech"
+    assert profile_for("E-commerce").key == "ecommerce"
+    assert profile_for("Consulting / Professional Services").key == "consulting"
+
+
+def test_query_uses_the_tags_of_the_industry():
+    from app.services.industry_taxonomy import profile_for
+    from app.services.osm_service import build_overpass_query
+    q = build_overpass_query(profile_for("Healthcare"), (1.0, 2.0, 3.0, 4.0))
+    assert "hospital" in q and 'nwr["healthcare"]' in q
+    assert '"];drop' not in build_overpass_query(profile_for('x"];drop'), (1.0, 2.0, 3.0, 4.0))
+
+
+def test_html_error_page_with_status_200_moves_to_the_next_server():
+    """An Overpass server with a broken database answers 200 with HTML."""
+    html = httpx.Response(200, text="<html>runtime error</html>", request=httpx.Request("POST", "https://x"))
+    ok = _overpass([{"type": "node", "id": 1, "lat": 1.284, "lon": 103.859, "tags": {"name": "Acme IT", "office": "it"}}])
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, side_effect=[html, ok]) as post:
+        data = client.get("/api/v1/competitors/search?country=SG&industry=Software").json()
+    assert [r["name"] for r in data["results"]] == ["Acme IT"] and post.await_count == 2
+
+
+def test_failed_servers_are_not_asked_again_immediately():
+    down = httpx.Response(503, text="queue is full", request=httpx.Request("POST", "https://x"))
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=down) as post:
+        client.get("/api/v1/competitors/search?country=SG")
+        first = post.await_count
+        client.get("/api/v1/competitors/search?country=DE")
+    assert first == 4  # two servers, one retry each
+    assert post.await_count == first
+
+
+def test_cached_answer_keeps_its_original_retrieval_time():
+    el = {"type": "node", "id": 1, "lat": 1.284, "lon": 103.859, "tags": {"name": "Acme IT", "office": "it"}}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=_overpass([el])):
+        first = client.get("/api/v1/competitors/search?country=SG").json()
+        with patch("time.strftime", return_value="2099-01-01T00:00:00Z"):
+            second = client.get("/api/v1/competitors/search?country=SG").json()
+    assert not first["cached"] and second["cached"]
+    assert second["retrieved_at"] == first["retrieved_at"]
+
+
+def test_branches_are_kept_and_duplicates_removed():
+    def bank(i, lat):
+        return {"type": "node", "id": i, "lat": lat, "lon": 103.859, "tags": {"name": "DBS", "amenity": "bank"}}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock,
+               return_value=_overpass([bank(1, 1.2840), bank(2, 1.28401), bank(3, 1.2940)])):
+        data = client.get("/api/v1/competitors/search?country=SG&industry=FinTech").json()
+    assert data["total_found"] == 2
+    assert data["analytics"]["industry_matched"] == 2
+
+
+def test_density_of_a_capped_nearest_sample_is_measured_where_it_is_complete():
+    from types import SimpleNamespace
+    from app.services.geo_analytics import compute_competitor_analytics
+    near = [SimpleNamespace(latitude=0.001 * i, longitude=0.0, category="x", industry_match=True) for i in range(1, 10)]
+    a = compute_competitor_analytics(near, 0.0, 0.0, 4000, truncated=True, complete_radius_km=1.0)
+    assert a["density_radius_km"] == 1.0 and a["search_area_km2"] == 3.14
+    assert a["density_per_km2"] == round(8 / 3.14159265, 3)  # 8 of 9 lie within 1 km
+    assert not a["density_is_lower_bound"] and a["cells_without_mapped_businesses"] == []

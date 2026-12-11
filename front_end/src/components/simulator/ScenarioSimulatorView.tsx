@@ -6,25 +6,27 @@ import { ApiService, type SimulationLine, type SimulationResponse } from '../../
 import { ErrorNote, PlanRequired } from '../common/PlanRequired';
 import { fmtMoney } from '../../utils/format';
 import { Plus, Trash2 } from 'lucide-react';
-import { PageHeader, Section, Metric, IconAction, InfoTip } from '../ui/primitives';
+import { CountrySwitch, PageHeader, Section, Metric, IconAction, InfoTip } from '../ui/primitives';
 import './simulator.css';
 
 /** Seed ranges from the cost model: low −10 %, high +30 % (asymmetric — overruns are likelier than savings). */
 function defaultLines(costs: ReturnType<typeof CostCalculatorService.calculatePlanCosts>): SimulationLine[] {
-  const base: [string, number][] = [
-    ['Initial setup (one-time)', costs.sectionATotalUSD],
-    ['Section B (annual)', costs.sectionBTotalUSD],
-    ['Section C (annual)', costs.sectionCTotalUSD],
-    ['Section D (annual)', costs.sectionDTotalUSD],
-    ['Section E (annual)', costs.sectionETotalUSD],
-  ];
-  return base
-    .filter(([, v]) => v > 0)
-    .map(([name, v]) => ({ name, low: Math.round(v * 0.9), most_likely: Math.round(v), high: Math.round(v * 1.3), fx_exposed: true }));
+  // The waterfall splits the first-year total without overlap; section A's own total also
+  // contains the one-time hiring and visa costs that are part of sections B and E.
+  return costs.waterfall
+    .filter((w) => w.amountUSD > 0)
+    .map(({ label, amountUSD: v }) => ({ name: label.replace(/ \(Section [A-E]\)$/, ''), v }))
+    .map(({ name, v }) => ({ name, low: Math.round(v * 0.9), most_likely: Math.round(v), high: Math.round(v * 1.3), fx_exposed: true }));
 }
 
+/** Remounts per country, so one country's lines and result never show under another's name. */
 export const ScenarioSimulatorView: React.FC = () => {
-  const { activePlan, selectedCountryCode } = usePlan();
+  const { selectedCountryCode } = usePlan();
+  return <Simulator key={selectedCountryCode} />;
+};
+
+const Simulator: React.FC = () => {
+  const { activePlan, selectedCountryCode, setSelectedCountryCode } = usePlan();
   const country = COUNTRIES_DATA[selectedCountryCode];
   const seeded = useMemo(
     () => (country ? defaultLines(CostCalculatorService.calculatePlanCosts(activePlan, country)) : []),
@@ -35,7 +37,10 @@ export const ScenarioSimulatorView: React.FC = () => {
   const [iterations, setIterations] = useState(10000);
   const [seed, setSeed] = useState<string>('42');
   const [fxOverride, setFxOverride] = useState<string>('');
-  const [budget, setBudget] = useState<string>('');
+  const [budget, setBudget] = useState<string>(() => {
+    const planned = Math.round(activePlan.profile.expansionBudgetUSD || 0);
+    return planned > 0 ? String(planned) : '';
+  });
   const [result, setResult] = useState<SimulationResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +77,7 @@ export const ScenarioSimulatorView: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title={`Cost simulation — ${selectedCountryCode}`}
+        title={`Cost simulation — ${country?.name ?? selectedCountryCode}`}
         subtitle={
           <>
             Monte Carlo range for first-year cost, in USD.
@@ -84,6 +89,13 @@ export const ScenarioSimulatorView: React.FC = () => {
               </p>
             </InfoTip>
           </>
+        }
+        actions={
+          <CountrySwitch
+            value={selectedCountryCode}
+            onChange={setSelectedCountryCode}
+            options={['SG', 'AE', 'DE'].map((code) => ({ code, label: COUNTRIES_DATA[code].name, flag: COUNTRIES_DATA[code].flag }))}
+          />
         }
       />
       <PlanRequired>

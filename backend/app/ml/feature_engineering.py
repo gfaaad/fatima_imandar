@@ -44,14 +44,19 @@ def extract_features_from_dict(
 
     macro = COUNTRY_MACRO_BENCHMARKS.get(country_code, COUNTRY_MACRO_BENCHMARKS["SG"])
 
+    def num(key: str, default: float) -> float:
+        # Only a missing value gets the default: 0 revenue or 0 foreign hires are real answers.
+        value = profile.get(key)
+        return float(default if value is None else value)
+
     # Build feature row
     row = {
-        "expansion_budget_usd": float(profile.get("expansion_budget_usd", 60000.0) or 60000.0),
-        "current_employees": int(profile.get("current_employees", 10) or 10),
-        "annual_revenue_usd": float(profile.get("annual_revenue_usd", 200000.0) or 200000.0),
-        "total_foreign_workers": int(profile.get("total_foreign_workers", 2) or 2),
-        "total_local_workers": int(profile.get("total_local_workers", 2) or 2),
-        "timeline_months": int(profile.get("timeline_months", 6) or 6),
+        "expansion_budget_usd": num("expansion_budget_usd", 60000.0),
+        "current_employees": int(num("current_employees", 10)),
+        "annual_revenue_usd": num("annual_revenue_usd", 200000.0),
+        "total_foreign_workers": int(num("total_foreign_workers", 2)),
+        "total_local_workers": int(num("total_local_workers", 2)),
+        "timeline_months": int(num("timeline_months", 6)),
         "weights_market": float(norm_weights.get("market", 20.0)),
         "weights_cost": float(norm_weights.get("cost", 25.0)),
         "weights_labour": float(norm_weights.get("labour", 25.0)),
@@ -63,10 +68,10 @@ def extract_features_from_dict(
         "ease_of_business_score": float(macro["ease_of_business_score"]),
         "industry": str(profile.get("industry", "Software / SaaS")),
         "business_model": str(profile.get("business_model", "B2B")),
-        "company_size": str(profile.get("company_size", "11-50 employees")),
+        "company_size": str(profile.get("company_size") or "11-50 employees"),
         "target_country_code": country_code,
         "primary_objective": str(profile.get("primary_objective", "Enter a new market")),
-        "dominant_work_mode": str(profile.get("dominant_work_mode", "Hybrid")),
+        "dominant_work_mode": str(profile.get("dominant_work_mode") or "Hybrid"),
     }
 
     df = pd.DataFrame([row])

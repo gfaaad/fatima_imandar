@@ -284,7 +284,6 @@ export interface CountryMasterData {
   regulatoryComplexity: 'Low' | 'Medium' | 'High';
   marketPotential: 'High' | 'Medium' | 'Low';
   foreignOwnership: string; // e.g., "100% Foreign Ownership Permitted"
-  dataConfidenceScore: number; // e.g. 92 for 92%
 
   overviewText: string;
   businessStructures: BusinessStructure[];

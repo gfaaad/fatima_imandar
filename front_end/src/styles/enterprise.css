@@ -379,6 +379,11 @@
   transform: translate(-50%, 0);
 }
 
+/* Section actions sit at the right edge: open their tips leftwards so they never widen the page. */
+.ds-actions [data-tip]::after { left: auto; right: 0; transform: translate(0, 2px); }
+.ds-actions [data-tip]:hover::after,
+.ds-actions [data-tip]:focus-visible::after { transform: translate(0, 0); }
+
 /* ----------------------------------------------------- info disclosure -- */
 .ds-info {
   display: inline-block;
@@ -406,6 +411,9 @@
   outline: 2px solid var(--ds-accent);
   outline-offset: 1px;
 }
+
+/* A closed tip must not widen the page. */
+.ds-info:not([open]) .ds-info__body { display: none; }
 
 .ds-info__body {
   position: absolute;

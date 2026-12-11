@@ -5,6 +5,7 @@ import type {
   CountryMasterData,
   ExpansionPlan,
 } from '../types';
+import { CurrencyService } from './currencyService';
 import { LabourService } from './labourService';
 import { TaxService } from './taxService';
 
@@ -227,23 +228,25 @@ export class CostCalculatorService {
     });
 
     // B2. Employer Mandatory Contributions
-    const contribRes = resolveAmount('emp_contrib', labourSummary.monthlyEmployerContributionsUSD, 'Official Fee');
+    const contribRes = resolveAmount('emp_contrib', labourSummary.monthlyEmployerContributionsUSD, 'Model Estimate');
     items.push({
       id: 'emp_contrib',
       section: 'B',
       sectionTitle: 'Employee Cost',
       category: 'Statutory Benefits',
-      item: `Employer Contributions (${countryData.code === 'SG' ? 'CPF ~17%' : countryData.code === 'AE' ? 'End of Service / Pension' : 'Social Security ~20%'})`,
+      item: `Employer Contributions (${countryData.code === 'SG' ? 'CPF, blended 14%' : countryData.code === 'AE' ? 'end of service / pension, 8%' : 'social security, 20%'})`,
       amountUSD: contribRes.amount,
-      officialFeeUSD: contribRes.isOverridden ? 0 : labourSummary.monthlyEmployerContributionsUSD,
-      estimatedBusinessCostUSD: contribRes.isOverridden ? contribRes.amount : 0,
+      officialFeeUSD: 0,
+      estimatedBusinessCostUSD: contribRes.amount,
       userProvidedCostUSD: contribRes.isOverridden ? contribRes.amount : 0,
       modelGeneratedEstimateUSD: labourSummary.monthlyEmployerContributionsUSD,
       sourceType: contribRes.source,
-      isOfficialFee: !contribRes.isOverridden,
+      isOfficialFee: false,
       isUserOverridden: contribRes.isOverridden,
       period: 'monthly',
-      notes: 'Statutory employer contributions to national social security / retirement schemes.',
+      notes: countryData.code === 'SG'
+        ? 'Planning average. The statutory CPF employer rate is 17% up to the wage ceiling for citizens and PRs, and nothing for foreign pass holders.'
+        : 'Planning average of employer contributions to social security and retirement schemes.',
     });
 
     // B3. Employee Health Insurance (Monthly)
@@ -462,8 +465,8 @@ export class CostCalculatorService {
     // ============================================================
     // SECTION D: TAX / GOVERNMENT COSTS (Annual statutory provision)
     // ============================================================
-    const taxEstimate = TaxService.estimateTaxes(countryData.code, plan.profile.annualRevenueUSD * 0.2); // assumed 20% margin
-    const taxRes = resolveAmount('tax_annual', taxEstimate.estimatedAnnualTaxUSD, 'Official Fee');
+    const taxEstimate = TaxService.estimateTaxes(countryData.code, (plan.profile.annualRevenueUSD || 0) * 0.2);
+    const taxRes = resolveAmount('tax_annual', taxEstimate.estimatedAnnualTaxUSD, 'Model Estimate');
     items.push({
       id: 'tax_annual',
       section: 'D',
@@ -471,15 +474,15 @@ export class CostCalculatorService {
       category: 'Corporate Income Tax',
       item: `Estimated Corporate Income Tax Provision (${countryData.name})`,
       amountUSD: taxRes.amount,
-      officialFeeUSD: taxRes.isOverridden ? 0 : taxEstimate.estimatedAnnualTaxUSD,
-      estimatedBusinessCostUSD: taxRes.isOverridden ? taxRes.amount : 0,
+      officialFeeUSD: 0,
+      estimatedBusinessCostUSD: taxRes.amount,
       userProvidedCostUSD: taxRes.isOverridden ? taxRes.amount : 0,
       modelGeneratedEstimateUSD: taxEstimate.estimatedAnnualTaxUSD,
       sourceType: taxRes.source,
-      isOfficialFee: !taxRes.isOverridden,
+      isOfficialFee: false,
       isUserOverridden: taxRes.isOverridden,
       period: 'annual',
-      notes: `${taxEstimate.exemptionsSummary} Statutory rate: ${countryData.corporateTaxRate}%.`,
+      notes: `Assumes profit equal to 20% of the company's annual revenue. ${taxEstimate.exemptionsSummary} Statutory rate: ${countryData.corporateTaxRate}%.`,
     });
 
     // ============================================================
@@ -488,13 +491,15 @@ export class CostCalculatorService {
     const foreignWorkers = labourSummary.totalForeignDesired;
     let foreignVisaFeeUSD = 0;
     let foreignMonthlyLevyUSD = 0;
+    let levyWorkers = 0;
 
     if (foreignWorkers > 0) {
       if (countryData.code === 'SG') {
         // S$105 submit + S$225 issue = S$330 (~$246 USD) per EP pass
         foreignVisaFeeUSD = foreignWorkers * 250;
-        // Foreign worker levy applies if on S-Pass (~S$330-S$650/mo, avg $350 USD)
-        foreignMonthlyLevyUSD = foreignWorkers * 350;
+        // MOM: S$650 a month per S Pass holder since 1 September 2025; Employment Pass holders have no levy.
+        levyWorkers = LabourService.countLevyWorkers(plan.workforce);
+        foreignMonthlyLevyUSD = Math.round(levyWorkers * CurrencyService.convert(650, 'SGD', 'USD'));
       } else if (countryData.code === 'AE') {
         // Freezone employment visa ~AED 3,500 - 4,500 (~$1,000 USD)
         foreignVisaFeeUSD = foreignWorkers * 1000;
@@ -531,7 +536,7 @@ export class CostCalculatorService {
           section: 'E',
           sectionTitle: 'Foreign Worker Cost',
           category: 'Foreign Worker Levy',
-          item: `MOM Monthly Foreign Worker Levy (${foreignWorkers} Staff)`,
+          item: `MOM Monthly Foreign Worker Levy (${levyWorkers} Staff)`,
           amountUSD: levyRes.amount,
           officialFeeUSD: levyRes.isOverridden ? 0 : foreignMonthlyLevyUSD,
           estimatedBusinessCostUSD: levyRes.isOverridden ? levyRes.amount : 0,
@@ -541,7 +546,7 @@ export class CostCalculatorService {
           isOfficialFee: !levyRes.isOverridden,
           isUserOverridden: levyRes.isOverridden,
           period: 'monthly',
-          notes: 'Statutory monthly foreign worker levy payable to Ministry of Manpower.',
+          notes: 'S Pass rate of S$650 a month for roles that usually need an S Pass or Work Permit. Employment Pass roles have no levy.',
         });
       }
     }

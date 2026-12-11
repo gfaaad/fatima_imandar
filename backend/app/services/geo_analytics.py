@@ -58,9 +58,13 @@ def dbscan(points: Sequence[tuple], eps_km: float = 0.6, min_samples: int = 3) -
 
 
 def compute_competitor_analytics(items: Sequence[Any], center_lat: float, center_lng: float,
-                                 radius_m: int, result_limit: int | None = None) -> Dict[str, Any]:
+                                 radius_m: int, truncated: bool = False,
+                                 complete_radius_km: float | None = None) -> Dict[str, Any]:
+    """`truncated`: the provider hit its result cap. `complete_radius_km`: when it returned the
+    nearest places, the sample is complete inside this distance, so density is measured there."""
     radius_km = max(radius_m, 1) / 1000.0
-    area_km2 = math.pi * radius_km ** 2
+    density_radius_km = min(radius_km, max(complete_radius_km, 0.05)) if complete_radius_km else radius_km
+    area_km2 = math.pi * density_radius_km ** 2
     matched = [it for it in items if getattr(it, "industry_match", None) is not False]
     pts = [(it.latitude, it.longitude) for it in matched]
 
@@ -95,7 +99,7 @@ def compute_competitor_analytics(items: Sequence[Any], center_lat: float, center
     # Coverage grid: split the bounding square into 3x3 cells; cells inside the circle
     # with no returned business are reported as "no mapped businesses" (not "demand gaps").
     empty_cells = []
-    if pts:
+    if pts and not truncated:  # a capped sample says nothing about the cells it did not reach
         lat_step = (radius_km * 2 / 3) / 111.32
         lng_step = (radius_km * 2 / 3) / (111.32 * max(0.1, math.cos(math.radians(center_lat))))
         for r in range(3):
@@ -108,15 +112,17 @@ def compute_competitor_analytics(items: Sequence[Any], center_lat: float, center
                 if not occupied:
                     empty_cells.append({"lat": round(cell_lat, 5), "lng": round(cell_lng, 5)})
 
-    truncated = result_limit is not None and len(items) >= result_limit
+    inside = sum(1 for d in distances if d <= density_radius_km + 1e-9)
+    lower_bound = truncated and complete_radius_km is None
     return {
         "sample_size": len(items),
         "sample_truncated": truncated,
-        "density_is_lower_bound": truncated,
+        "density_is_lower_bound": lower_bound,
+        "density_radius_km": round(density_radius_km, 2),
         "industry_matched": len(matched),
         "context_only": len(items) - len(matched),
         "search_area_km2": round(area_km2, 2),
-        "density_per_km2": round(len(matched) / area_km2, 3) if area_km2 else 0.0,
+        "density_per_km2": round(inside / area_km2, 3) if area_km2 else 0.0,
         "distance_bands": bands,
         "median_distance_km": round(statistics.median(distances), 2) if distances else None,
         "mean_nearest_neighbour_km": round(sum(nn) / len(nn), 3) if nn else None,
@@ -124,7 +130,9 @@ def compute_competitor_analytics(items: Sequence[Any], center_lat: float, center
         "category_mix": dict(Counter(it.category for it in matched).most_common(8)),
         "cells_without_mapped_businesses": empty_cells,
         "method_note": (
-            ("The provider returned the maximum number of results, so density is a lower bound. " if truncated else "")
+            ("The provider returned its maximum number of results, so density is a lower bound. " if lower_bound else "")
+            + (f"The provider returned the nearest businesses up to its limit, so density is measured within {density_radius_km:.1f} km. "
+               if truncated and not lower_bound else "")
             + "Computed from the returned sample only. Clusters use DBSCAN (eps 0.6 km, min 3). "
             "Cells without mapped businesses are an analytical inference, not evidence of unmet demand."
         ),

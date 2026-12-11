@@ -3,7 +3,7 @@
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,12 +35,13 @@ def _plan_inputs(plan) -> Dict[str, Any]:
 
 
 @router.post("/risk", summary="Compute and store a risk assessment for a country")
-async def compute_risk(plan_id: uuid.UUID, request: Request, country: str = "SG",
+async def compute_risk(plan_id: uuid.UUID, request: Request,
+                       country: str = Query("SG", pattern=r"^[A-Za-z]{2}$", description="ISO-2 country code"),
                        db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> Dict[str, Any]:
     plan = plan_for(db, principal, plan_id, "analyst")
     _ = list(plan.workforce)  # load before leaving the sync context
     inputs = _plan_inputs(plan)
-    result = await risk_engine.assess_country_risk(country.upper()[:2], inputs)
+    result = await risk_engine.assess_country_risk(country.upper(), inputs)
     result["plan_inputs"] = inputs
     result["persisted"] = False
     if plan.workspace_id is not None:

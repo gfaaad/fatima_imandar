@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Send, Sparkles, BookOpen } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
+import { AnswerText } from '../common/AnswerText';
 import { safeHttpUrl } from '../../utils/safe';
 import { ApiService, isPersistedId } from '../../services/apiService';
 import { ScoringEngine } from '../../services/scoringEngine';
@@ -40,6 +41,13 @@ export const AIAssistantDrawer: React.FC = () => {
   };
 
   const [isThinking, setIsThinking] = useState(false);
+
+  // Show the newest question with its answer below it.
+  const lastQuestionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    lastQuestionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [messages.length]);
+  const lastQuestionId = messages.filter((m) => m.sender === 'user').at(-1)?.id;
 
   if (!isAssistantOpen) return null;
 
@@ -130,7 +138,7 @@ export const AIAssistantDrawer: React.FC = () => {
         inset: 0,
         backgroundColor: 'rgba(11, 19, 43, 0.5)',
         backdropFilter: 'blur(3px)',
-        zIndex: 100,
+        zIndex: 1100, // above the navigation bar, which would otherwise cover the header
         display: 'flex',
         justifyContent: 'flex-end',
       }}
@@ -154,7 +162,7 @@ export const AIAssistantDrawer: React.FC = () => {
           style={{
             padding: '20px',
             backgroundColor: 'var(--bg-surface)',
-            color: '#ffffff',
+            color: 'var(--text-primary)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -172,6 +180,7 @@ export const AIAssistantDrawer: React.FC = () => {
           </div>
           <button
             onClick={() => setIsAssistantOpen(false)}
+            aria-label="Close AI Advisor"
             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
           >
             <X size={20} />
@@ -183,6 +192,7 @@ export const AIAssistantDrawer: React.FC = () => {
           {[intro, ...messages].map((m) => (
             <div
               key={m.id}
+              ref={m.id === lastQuestionId ? lastQuestionRef : undefined}
               style={{
                 alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
                 maxWidth: '85%',
@@ -193,14 +203,14 @@ export const AIAssistantDrawer: React.FC = () => {
                   padding: '14px 16px',
                   borderRadius: '12px',
                   backgroundColor: m.sender === 'user' ? 'var(--accent-blue)' : 'var(--bg-elevated)',
-                  color: '#ffffff',
+                  color: m.sender === 'user' ? '#ffffff' : 'var(--text-primary)',
                   border: m.sender === 'user' ? 'none' : '1px solid var(--border-subtle)',
                   fontSize: '13px',
                   lineHeight: 1.6,
                   whiteSpace: 'pre-wrap',
                 }}
               >
-                {m.text}
+                {m.sender === 'user' ? m.text : <AnswerText text={m.text} />}
 
                 {m.citations && m.citations.length > 0 && (
                   <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', fontSize: '11px' }}>

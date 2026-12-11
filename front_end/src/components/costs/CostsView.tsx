@@ -202,7 +202,7 @@ export const CostsView: React.FC = () => {
         }
       />
 
-      <DisclaimerBanner countryCode={country.code} />
+      <DisclaimerBanner />
 
       <div className="ds-metrics" style={{ marginBottom: 12 }}>
         <Metric label="Initial setup" value={convertAndFormat(costs.initialSetupUSD, true)} />

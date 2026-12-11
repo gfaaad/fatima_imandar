@@ -4,6 +4,7 @@ import { COUNTRIES_DATA } from '../../data/countriesData';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { CostCalculatorService } from '../../services/costCalculator';
 import { CurrencyService } from '../../services/currencyService';
+import { LabourService } from '../../services/labourService';
 import { ApiError, ApiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
 import { Info, AlertTriangle } from 'lucide-react';
 import { InfoTip, PageHeader } from '../ui/primitives';
@@ -52,7 +53,13 @@ export const CountryComparisonView: React.FC = () => {
       activePlan.profile.homeCurrency,
       'USD'
     );
-    const teamSize = activePlan.workforce.reduce((a, b) => a + b.count, 0) || activePlan.profile.currentEmployees || 5;
+    const teamSize = activePlan.profile.currentEmployees || 1;
+    const planned = LabourService.assessWorkforceFeasibility('SG', activePlan.workforce);
+    const modes = activePlan.workforce.reduce<Record<string, number>>((acc, w) => {
+      if (w.workMode) acc[w.workMode] = (acc[w.workMode] ?? 0) + w.count;
+      return acc;
+    }, {});
+    const workMode = Object.keys(modes).sort((a, b) => modes[b] - modes[a])[0];
     let timelineMonths = 6;
     if (activePlan.profile.timeline) {
       const match = activePlan.profile.timeline.match(/\d+/);
@@ -72,6 +79,12 @@ export const CountryComparisonView: React.FC = () => {
           annual_revenue: typeof revenue === 'number' && revenue >= 0 ? revenue : 0,
           budget: budgetUSD,
           timeline_months: timelineMonths,
+          ...(activePlan.workforce.length > 0 && {
+            total_foreign_workers: planned.totalForeignDesired,
+            total_local_workers: planned.totalLocalDesired,
+          }),
+          company_size: activePlan.profile.companySize || undefined,
+          work_mode: workMode,
           strategic_goals: activePlan.objectives?.[0] || 'market_expansion',
           weights: activePlan.factorWeights as unknown as Record<string, number>,
         }),
@@ -153,9 +166,10 @@ export const CountryComparisonView: React.FC = () => {
         actions={
           <InfoTip label="About the scores" align="end">
             <strong>Rule-based readiness</strong> is the deterministic six-pillar score computed from statutory
-            parameters and cost formulas. <strong>ML estimate</strong> is a HistGradientBoostingRegressor surrogate
-            trained on 15 macroeconomic and firmographic attributes; Δ is its difference from the rule-based score.
-            Macroeconomic indicators come live from the World Bank Development Indicators API (latest reported year);
+            parameters and cost formulas. <strong>ML estimate</strong> comes from a surrogate model trained on 1,440
+            synthetic company profiles that were scored by a simplified version of those rules. It approximates the
+            rules; it has not been validated against real expansion outcomes. Δ is its difference from the rule-based
+            score. Macroeconomic indicators come live from the World Bank Development Indicators API (latest reported year);
             currency conversion uses ECB reference rates.
           </InfoTip>
         }
@@ -208,7 +222,8 @@ export const CountryComparisonView: React.FC = () => {
               if (isLoadingMl) return <span className="ds-faint">Computing…</span>;
               const pred = mlPredictions[c.code];
               if (!pred) return <span className="ds-faint">Unavailable</span>;
-              const d = pred.score_delta;
+              // Compare with the score shown in the row above, so the two numbers always add up.
+              const d = pred.ml_readiness_score - ScoringEngine.calculateCountryScore(activePlan, c).readinessScore;
               const tone = Math.abs(d) < 2 ? 'ds-pos' : d > 0 ? 'ds-muted' : 'ds-warn';
               return (
                 <>

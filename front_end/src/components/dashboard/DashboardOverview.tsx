@@ -95,7 +95,7 @@ export const DashboardOverview: React.FC = () => {
         actions={<IconAction label="Explain the readiness score" icon={<Calculator size={17} />} onClick={explainScore} />}
       />
 
-      <DisclaimerBanner countryCode={targetCountryData.code} />
+      <DisclaimerBanner />
 
       <div className="ds-metrics ov-summary">
         <Metric

@@ -46,7 +46,8 @@ class SnapshotWorkforceItem(BaseModel):
 class PlanSnapshot(BaseModel):
     company: SnapshotCompany
     title: str = Field(..., min_length=1, max_length=255)
-    target_country_code: str = Field(..., pattern=r"^[A-Z]{2}$")
+    # None while the expansion form has not reached the target-markets step.
+    target_country_code: Optional[str] = Field(None, pattern=r"^[A-Z]{2}$")
     budget: Optional[float] = Field(None, ge=0.0)
     currency: str = Field("INR", pattern=r"^[A-Z]{3}$")
     timeline: Optional[str] = Field(None, max_length=50)

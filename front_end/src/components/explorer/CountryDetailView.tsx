@@ -12,7 +12,7 @@ interface Props {
 }
 
 export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
-  const { activePlan, currency } = usePlan();
+  const { activePlan, currency, setActiveView } = usePlan();
   const [activeTab, setActiveTab] = useState('overview');
 
   const country = COUNTRIES_DATA[countryCode] || COUNTRIES_DATA['SG'];
@@ -29,8 +29,6 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
     { id: 'setup', label: 'Business Setup' },
     { id: 'banking', label: 'Banking' },
     { id: 'trade', label: 'Trade & Logistics' },
-    { id: 'risk', label: 'Risk' },
-    { id: 'roadmap', label: 'Roadmap' },
   ];
 
   return (
@@ -137,7 +135,6 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
               <div className="flex-between"><span>VAT / GST Rate:</span><strong>{country.vatGstRate}%</strong></div>
               <div className="flex-between"><span>Setup Complexity:</span><strong>{country.businessSetupComplexity}</strong></div>
               <div className="flex-between"><span>Talent Availability:</span><strong>{country.talentAvailability}</strong></div>
-              <div className="flex-between"><span>Data Confidence Score:</span><strong style={{ color: 'var(--accent-green)' }}>{country.dataConfidenceScore}%</strong></div>
             </div>
 
             <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
@@ -164,24 +161,18 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
       {/* Tab 2: Market */}
       {activeTab === 'market' && (
         <div className="argus-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px' }}>Market Intelligence & Ecosystem</h3>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '20px' }}>
-            {country.name} represents a {country.marketPotential} market potential for {activePlan.profile.industry} software platforms with rapid digital adoption.
-          </p>
-          <div className="grid-3">
-            <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Technology Market</div>
-              <strong style={{ fontSize: '18px', color: 'var(--accent-blue)' }}>HIGH</strong>
-            </div>
-            <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Digital Adoption</div>
-              <strong style={{ fontSize: '18px', color: 'var(--accent-green)' }}>VERY HIGH</strong>
-            </div>
-            <div style={{ padding: '16px', backgroundColor: 'var(--bg-elevated)', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Startup Ecosystem</div>
-              <strong style={{ fontSize: '18px', color: 'var(--ds-ink)' }}>WORLD CLASS</strong>
-            </div>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px' }}>Market</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', marginBottom: '16px' }}>
+            <div className="flex-between"><span>Market potential</span><strong>{country.marketPotential}</strong></div>
+            <div className="flex-between"><span>Labour cost level</span><strong>{country.labourCostLevel}</strong></div>
+            <div className="flex-between"><span>Regulatory complexity</span><strong>{country.regulatoryComplexity}</strong></div>
           </div>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+            These are ARGUS planning assessments, not measured statistics.
+          </p>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setActiveView('market')}>
+            Open World Bank market indicators
+          </button>
         </div>
       )}
 
@@ -293,6 +284,29 @@ export const CountryDetailView: React.FC<Props> = ({ countryCode, onBack }) => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Tab 8: Banking */}
+      {activeTab === 'banking' && (
+        <div className="argus-card">
+          <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px' }}>Corporate Banking</h3>
+          <p style={{ fontSize: '13px', marginBottom: '12px' }}>Account opening: <strong>{country.bankingEase}</strong></p>
+          <h4 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '8px' }}>Documents banks usually ask for</h4>
+          <ul>
+            {country.bankingRequirements.map((req) => (
+              <li key={req} style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '4px' }}>• {req}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Tab 9: Trade */}
+      {activeTab === 'trade' && (
+        <div className="argus-card">
+          <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '12px' }}>Trade & Logistics</h3>
+          <p style={{ fontSize: '13px', marginBottom: '8px' }}>{country.importExportReqs.customsDetails}</p>
+          <p style={{ fontSize: '13px' }}><strong>Registration for importers:</strong> {country.importExportReqs.tradeDocName}</p>
         </div>
       )}
     </div>

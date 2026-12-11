@@ -64,6 +64,8 @@ def predict_readiness(
 
     is_valid, validation_warnings = validate_profile_inputs(prof_dict)
     warnings = list(validation_warnings)
+    if prof_dict.get("total_foreign_workers") is None and prof_dict.get("total_local_workers") is None:
+        warnings.append("No planned workforce was supplied, so the model assumes 2 foreign and 2 local hires.")
 
     # Additional contextual quality checks
     budget = float(prof_dict.get("expansion_budget_usd", 50000.0) or 50000.0)
@@ -97,7 +99,7 @@ def predict_readiness(
         raise RuntimeError(f"Model prediction failed: {exc}")
 
     score_delta = round(ml_score - rule_based_score, 2)
-    model_name = metadata.get("model_name", "HistGradientBoostingRegressor") if metadata else "HistGradientBoostingRegressor"
+    model_name = metadata.get("champion_algorithm", "HistGradientBoostingRegressor") if metadata else "HistGradientBoostingRegressor"
     version = metadata.get("model_version", MODEL_VERSION) if metadata else MODEL_VERSION
 
     # 7. Construct Explainability Tokens

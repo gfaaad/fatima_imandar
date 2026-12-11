@@ -295,7 +295,8 @@ function toSnapshotPayload(plan: ExpansionPlan) {
       website: normaliseWebsite(profile.website),
     },
     title: plan.name,
-    target_country_code: plan.targetCountryCode.toUpperCase(),
+    // Empty until the target-markets step of the form.
+    target_country_code: plan.targetCountryCode ? plan.targetCountryCode.toUpperCase() : null,
     budget: profile.expansionBudgetHomeCurrency ?? null,
     currency: profile.homeCurrency || 'USD',
     timeline: profile.timeline || null,
@@ -457,7 +458,7 @@ export const ApiService = {
     lat?: number;
     lng?: number;
     limit?: number;
-  }): Promise<CompetitorSearchResponse> {
+  }, signal?: AbortSignal): Promise<CompetitorSearchResponse> {
     const q = new URLSearchParams();
     q.set('country', params.country);
     if (params.city) q.set('city', params.city);
@@ -468,7 +469,7 @@ export const ApiService = {
     if (params.lng !== undefined) q.set('lng', String(params.lng));
     if (params.limit) q.set('limit', String(params.limit));
 
-    return request<CompetitorSearchResponse>(`/api/v1/competitors/search?${q.toString()}`);
+    return request<CompetitorSearchResponse>(`/api/v1/competitors/search?${q.toString()}`, { signal });
   },
 
   // ---------------------------------------------------------------------------
@@ -502,6 +503,10 @@ export const ApiService = {
     budget?: number;
     timeline_months?: number;
     strategic_goals?: string;
+    total_foreign_workers?: number;
+    total_local_workers?: number;
+    company_size?: string;
+    work_mode?: string;
     weights?: Record<string, number>;
   }): Promise<MlPredictionResponse> {
     return request<MlPredictionResponse>('/api/v1/ml/readiness-prediction', {
@@ -604,6 +609,33 @@ export interface CompetitorItem {
   retrieved_at: string;
   place_id?: string | null;
   distance_km?: number | null;
+  /** false = nearby company from another sector, added for context only. */
+  industry_match?: boolean | null;
+}
+
+export interface CompetitorCluster {
+  cluster_id: number;
+  size: number;
+  center: { lat: number; lng: number };
+  distance_from_center_km: number;
+  top_categories: string[];
+}
+
+/** Descriptive statistics of the returned sample, not of the whole market. */
+export interface CompetitorAnalytics {
+  sample_size: number;
+  industry_matched: number;
+  context_only: number;
+  sample_truncated: boolean;
+  density_is_lower_bound: boolean;
+  density_radius_km?: number;
+  density_per_km2: number;
+  distance_bands: Record<string, number>;
+  median_distance_km: number | null;
+  mean_nearest_neighbour_km: number | null;
+  clusters: CompetitorCluster[];
+  category_mix: Record<string, number>;
+  method_note: string;
 }
 
 export interface CompetitorSearchResponse {
@@ -615,7 +647,11 @@ export interface CompetitorSearchResponse {
   provider: string;
   retrieved_at: string;
   cached: boolean;
+  /** true = every provider was down and an older saved result is shown. */
+  stale?: boolean;
   notice: string;
+  effective_radius_m?: number | null;
+  analytics?: CompetitorAnalytics | null;
 }
 
 export interface EconomicIndicatorItem {

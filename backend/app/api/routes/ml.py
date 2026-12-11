@@ -9,8 +9,9 @@ Provides versioned endpoints:
 import json
 import logging
 from typing import Any, Dict
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.auth import require_session
 from app.core.errors import AppError
 
 from app.ml.config import (
@@ -58,6 +59,11 @@ def predict_ml_readiness(payload: MlProfileRequest) -> MlPredictionResponse:
         "timeline_months": payload.timeline_months,
         "primary_objective": payload.strategic_goals or "market_expansion",
         "factor_weights": payload.weights,
+        "total_foreign_workers": payload.total_foreign_workers,
+        "total_local_workers": payload.total_local_workers,
+        # The UI offers "201+ employees"; the model was trained on "201-500 employees".
+        "company_size": "201-500 employees" if (payload.company_size or "").startswith("201") else payload.company_size,
+        "dominant_work_mode": payload.work_mode,
     }
 
     try:
@@ -92,13 +98,13 @@ def get_model_info() -> ModelMetadataResponse:
         )
 
     return ModelMetadataResponse(
-        model_name=metadata.get("model_name", "HistGradientBoostingRegressor"),
+        model_name=metadata.get("champion_algorithm", "HistGradientBoostingRegressor"),
         model_version=metadata.get("model_version", "1.0.0"),
         trained_at=metadata.get("trained_at", "N/A"),
         features=metadata.get("features", []),
         training_samples=metadata.get("training_samples", 0),
         test_samples=metadata.get("test_samples", 0),
-        test_metrics=metadata.get("test_metrics", {}),
+        test_metrics=metadata.get("metrics", {}),
         surrogate_teacher=metadata.get("surrogate_teacher", "ARGUS 6-Pillar Deterministic Scoring Engine"),
         disclaimer=metadata.get(
             "disclaimer",
@@ -134,6 +140,7 @@ def get_dataset_audit() -> DatasetAuditResponse:
 
 @router.post(
     "/dataset-audit/refresh",
+    dependencies=[Depends(require_session)],  # writes files on the server
     response_model=DatasetAuditResponse,
     summary="Re-scan dataset folders and store a new audit",
 )

@@ -113,7 +113,7 @@ const num = (v: string): number | undefined => (v.trim() === '' ? undefined : Nu
  * results are then read in the analysis sections of the main navigation.
  */
 export const OnboardingWizard: React.FC = () => {
-  const { activePlan, updatePlan, savePlanToApi, setActiveView, setSelectedCountryCode } = usePlan();
+  const { activePlan, updatePlan, savePlanToApi, apiError, setActiveView, setSelectedCountryCode } = usePlan();
   const initial = onboardingStatus(activePlan, isPersistedId(activePlan.id));
   const [draft, setDraft] = useState<FormDraft>(() => draftFromPlan(activePlan));
   const [step, setStep] = useState(initial.step);
@@ -176,7 +176,7 @@ export const OnboardingWizard: React.FC = () => {
 
   const persist = async (plan: ExpansionPlan) => {
     updatePlan(plan);
-    setSelectedCountryCode(plan.targetCountryCode);
+    setSelectedCountryCode(plan.targetCountryCode || 'SG');
     saving.current = true;
     try {
       return await savePlanToApi(plan);
@@ -185,7 +185,7 @@ export const OnboardingWizard: React.FC = () => {
     }
   };
 
-  const SAVE_FAILED = 'Your inputs could not be saved. Check the connection and try again.';
+  const SAVE_FAILED = 'Your inputs could not be saved.';
 
   const onContinue = async () => {
     const problem = validateStep(current.id, draft);
@@ -280,6 +280,7 @@ export const OnboardingWizard: React.FC = () => {
       {error && (
         <p className="ds-note ds-note--error xf-error" role="alert">
           {error}
+          {error === SAVE_FAILED && apiError ? ` ${apiError}` : ''}
         </p>
       )}
 

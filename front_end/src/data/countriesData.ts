@@ -27,7 +27,6 @@ export const COUNTRIES_DATA: Record<string, CountryMasterData> = {
     regulatoryComplexity: 'Medium',
     marketPotential: 'High',
     foreignOwnership: '100% Foreign Ownership Permitted',
-    dataConfidenceScore: 94,
     overviewText:
       'Singapore is Asia’s premier global tech and business hub, offering 100% foreign ownership, intellectual property protection, a 17% corporate tax rate with partial exemptions, and seamless access to ASEAN markets.',
 
@@ -112,7 +111,7 @@ export const COUNTRIES_DATA: Record<string, CountryMasterData> = {
       payrollTaxRateEst: 17.0, // Central Provident Fund (CPF) employer contribution up to 17% for local employees
       withholdingTaxDividend: 0.0, // 0% withholding tax on dividends distributed to overseas shareholders
       taxComplexity: 'Low',
-      startupIncentives: ['Tax Exemption Scheme for New Startups (75% exemption on first S$100K normal chargeable income)', 'Pioneer Certificate Incentive (PCI)', 'Development and Expansion Incentive (DEI)'],
+      startupIncentives: ['Partial Tax Exemption (75% of the first S$10K and 50% of the next S$190K of chargeable income)', 'Start-up Tax Exemption (75% of the first S$100K), only if an individual holds at least 10% of the shares', 'Pioneer Certificate Incentive (PCI)', 'Development and Expansion Incentive (DEI)'],
       taxImpactSummary: 'Singapore features zero dividend tax, zero capital gains tax, and tax treaties (DTAA) with 90+ countries including India.',
     },
 
@@ -199,7 +198,6 @@ export const COUNTRIES_DATA: Record<string, CountryMasterData> = {
     regulatoryComplexity: 'Medium',
     marketPotential: 'High',
     foreignOwnership: '100% Foreign Ownership in Freezones & Mainland (selected activities)',
-    dataConfidenceScore: 91,
     overviewText:
       'The UAE (Dubai/Abu Dhabi) is the gateway to MENA, offering 0% personal income tax, 9% corporate tax (0% for qualifying free zone entities), 100% capital repatriation, and world-class digital infrastructure.',
 
@@ -322,7 +320,7 @@ export const COUNTRIES_DATA: Record<string, CountryMasterData> = {
     flag: '🇩🇪',
     region: 'Europe (EU)',
     currency: 'EUR',
-    corporateTaxRate: 15.825, // 15% Körperschaftsteuer + 5.5% Solidaritätszuschlag + Gewerbesteuer ~14% = Total ~30%
+    corporateTaxRate: 30, // about 30% combined: 15% corporate tax + 5.5% solidarity surcharge on it + municipal trade tax (about 14%)
     vatGstRate: 19.0,
     businessSetupComplexity: 'High',
     talentAvailability: 'High',
@@ -330,7 +328,6 @@ export const COUNTRIES_DATA: Record<string, CountryMasterData> = {
     regulatoryComplexity: 'High',
     marketPotential: 'High',
     foreignOwnership: '100% Foreign Ownership Permitted',
-    dataConfidenceScore: 92,
     overviewText:
       'Germany is Europe’s largest economy and premier technology market. It grants direct access to the 450M EU Single Market, backed by strict legal certainty, top-tier engineering talent, and strong EU Blue Card migration paths.',
 

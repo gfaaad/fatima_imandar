@@ -135,6 +135,14 @@ describe('savePlanSnapshot', () => {
     expect(body.workforce[0].details).toMatchObject({ languageRequirement: 'German B2', qualification: 'CFA' });
   });
 
+  it('sends no target country while the form has not reached that step', async () => {
+    const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
+    const spy = mockFetch(200, { created: true, plan: { id, title: 'x', target_country_code: null, workforce: [] } });
+    const { plan } = await ApiService.savePlanSnapshot({ ...SAMPLE_PLAN, id, targetCountryCode: '' });
+    expect(JSON.parse(String(spy.mock.calls[0][1]?.body)).target_country_code).toBeNull();
+    expect(plan.targetCountryCode).toBe('');
+  });
+
   it('leaves an unusable website unset instead of failing the save', async () => {
     const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
     const spy = mockFetch(200, { created: false, plan: { id, title: 'x', workforce: [] } });

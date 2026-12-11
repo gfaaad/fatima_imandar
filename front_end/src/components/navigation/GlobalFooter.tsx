@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Scale, ArrowUpRight } from 'lucide-react';
+import { Scale, ArrowUpRight } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 
 export const GlobalFooter: React.FC = () => {
@@ -27,10 +27,6 @@ export const GlobalFooter: React.FC = () => {
           <p className="footer-brand-desc">
             Global Expansion Intelligence & Regulatory Advisory System. Combining macroeconomic benchmarking, spatial competitor analysis, and AI-powered regulatory synthesis for international market entry.
           </p>
-          <div className="footer-trust-badge">
-            <ShieldCheck size={16} color="#10b981" />
-            <span>100% Free Public APIs · Zero Mandated API Keys · Institutional Grade</span>
-          </div>
         </div>
 
         {/* Column 1: Core Intelligence Modules */}
@@ -147,10 +143,6 @@ export const GlobalFooter: React.FC = () => {
         <div className="footer-bottom-container">
           <div className="footer-copyright">
             © {new Date().getFullYear()} ARGUS AI Global Expansion Advisor. All rights reserved.
-          </div>
-          <div className="footer-status-pill">
-            <span className="footer-status-dot" />
-            <span>Open Data Network Operational</span>
           </div>
         </div>
       </div>
