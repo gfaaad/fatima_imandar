@@ -2,7 +2,7 @@ import { RegulatoryMonitorPanel } from './RegulatoryMonitorPanel';
 import React, { useEffect, useState } from 'react';
 import { usePlan } from '../../context/PlanContext';
 import {
-  apiService,
+  ApiService,
   ApiError,
   type RegulatoryCoverageItem,
   type RegulatoryQueryResponse,
@@ -33,7 +33,7 @@ export const RegulationsView: React.FC = () => {
 
   useEffect(() => {
     let alive = true;
-    apiService
+    ApiService
       .getRegulatoryCoverage()
       .then((c) => alive && setCoverage(c))
       .catch((err) => alive && setCoverageError(err instanceof Error ? err.message : String(err)));
@@ -59,7 +59,7 @@ export const RegulationsView: React.FC = () => {
     setIsQuerying(true);
     setQueryError(null);
     try {
-      setRagResult(await apiService.queryRegulatoryAssistant({ query: q, country_code: country.code, top_k: 5 }));
+      setRagResult(await ApiService.queryRegulatoryAssistant({ query: q, country_code: country.code, top_k: 5 }));
     } catch (err) {
       setRagResult(null);
       setQueryError(err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err));

@@ -10,8 +10,7 @@ export const PlanRequired: React.FC<{ children: (planId: string) => React.ReactN
       <div className="argus-card" role="status">
         <strong>Plan not saved yet.</strong>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
-          This analysis runs on the server against your saved plan. Use <strong>Save progress</strong> below, or
-          finish the company profile (step 1); after that, changes save automatically
+          This analysis runs on the server against your saved plan. Complete the expansion inputs to save it
           {syncStatus && syncStatus !== 'idle' ? ` (sync status: ${syncStatus})` : ''}.
         </p>
       </div>

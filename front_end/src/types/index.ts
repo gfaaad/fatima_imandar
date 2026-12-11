@@ -343,30 +343,6 @@ export interface CompanyRecord {
   updated_at: string;
 }
 
-export interface RoadmapStep {
-  id: string;
-  phaseNumber: number;
-  phaseName: string;
-  title: string;
-  description: string;
-  estimatedDuration: string;
-  authority: string;
-  status: 'Completed' | 'In Progress' | 'Not Started';
-  requiredDocuments: string[];
-  officialSource: string;
-}
-
-export interface DocumentItem {
-  id: string;
-  category: 'Company' | 'Founder' | 'Employees' | 'Tax' | 'Banking' | 'Licensing' | 'Trade' | 'Compliance';
-  name: string;
-  isMandatory: boolean;
-  purpose: string;
-  authority: string;
-  status: 'Completed' | 'Pending Upload' | 'Not Required';
-  fileUrl?: string;
-}
-
 export interface NotificationItem {
   id: string;
   title: string;
@@ -375,13 +351,4 @@ export interface NotificationItem {
   read: boolean;
   type: 'update' | 'warning' | 'info';
   link?: string;
-}
-
-export interface ScenarioInput {
-  targetCountryCode: string;
-  additionalForeignEmployees: number;
-  additionalLocalEmployees: number;
-  officeSpaceSqFt: number;
-  budgetChangePercentage: number;
-  salaryTierMultiplier: number; // 0.8 to 1.5
 }

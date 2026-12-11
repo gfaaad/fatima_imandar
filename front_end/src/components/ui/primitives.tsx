@@ -10,7 +10,7 @@ export const PageHeader: React.FC<{
   <header className="ds-page-head">
     <div>
       <h1 className="ds-page-title">{title}</h1>
-      {subtitle && <p className="ds-page-sub">{subtitle}</p>}
+      {subtitle && <div className="ds-page-sub">{subtitle}</div>}
     </div>
     {actions && <div className="ds-actions">{actions}</div>}
   </header>

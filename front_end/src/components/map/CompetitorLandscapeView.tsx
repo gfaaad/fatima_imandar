@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import L from 'leaflet';
 import { usePlan } from '../../context/PlanContext';
-import { apiService, type CompetitorItem, type CompetitorSearchResponse } from '../../services/apiService';
+import { ApiService, type CompetitorItem, type CompetitorSearchResponse } from '../../services/apiService';
 import { API_BASE_URL } from '../../config/api';
 import { COUNTRIES_DATA } from '../../data/countriesData';
 import { COMPETITOR_DATA } from '../../data/competitorData';
@@ -73,7 +73,7 @@ export const CompetitorLandscapeView: React.FC = () => {
       setSearchMeta(null);
 
       try {
-        const response: CompetitorSearchResponse = await apiService.searchCompetitors({
+        const response: CompetitorSearchResponse = await ApiService.searchCompetitors({
           country: targetCountry,
           city: targetCity.trim() || undefined,
           industry: targetIndustry.trim() || undefined,

@@ -8,7 +8,6 @@ Tests:
 - GET  /api/v1/ml/dataset-audit (200 OK with discovery scan results)
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
 

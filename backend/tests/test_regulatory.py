@@ -1,6 +1,5 @@
 """Unit and route-level tests for the ARGUS Regulatory RAG Knowledge Assistant."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 

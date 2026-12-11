@@ -10,8 +10,8 @@ import logging
 from typing import Dict, List, Optional, Tuple
 
 from app.schemas.competitor import CompetitorItem, CompetitorSearchResponse
-from app.services.places_service import PlacesService, MissingApiKeyError, PlacesQuotaExceededError, GooglePlacesError
-from app.services.osm_service import OsmService, OverpassError, OverpassRateLimitError
+from app.services.places_service import PlacesService
+from app.services.osm_service import OsmService
 from app.services.geo_analytics import compute_competitor_analytics
 
 logger = logging.getLogger("argus.competitor_service")

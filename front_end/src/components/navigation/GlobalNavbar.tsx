@@ -249,8 +249,12 @@ export const GlobalNavbar: React.FC = () => {
   // Featured card: the user's real active plan and where its expansion form stands.
   const form = onboardingStatus(activePlan, isPersistedId(activePlan.id));
   const doneCount = form.completedSteps;
-  const formCta = form.completed ? 'Edit expansion inputs' : `Continue: ${FORM_STEPS[form.step - 1].label}`;
-  const targetName = COUNTRIES_DATA[activePlan.targetCountryCode]?.name ?? activePlan.targetCountryCode;
+  const formCta = form.completed
+    ? 'Edit expansion inputs'
+    : doneCount === 0
+      ? 'Start expansion'
+      : `Continue: ${FORM_STEPS[form.step - 1].label}`;
+  const targetName = COUNTRIES_DATA[activePlan.targetCountryCode]?.name ?? (activePlan.targetCountryCode || 'not chosen');
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -327,7 +331,7 @@ export const GlobalNavbar: React.FC = () => {
                     <div className="anav-feature">
                       <div className="anav-feature-body">
                         <div className="anav-eyebrow anav-eyebrow--light">Your active plan</div>
-                        <div className="anav-feature-title">{activePlan.name || 'Untitled plan'}</div>
+                        <div className="anav-feature-title">{activePlan.name || 'New expansion plan'}</div>
                         <div className="anav-feature-meta">
                           Target: {targetName} · {form.completed ? 'inputs complete' : `${doneCount} of ${FORM_STEP_COUNT} input steps done`}
                         </div>

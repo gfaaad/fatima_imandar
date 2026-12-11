@@ -7,7 +7,6 @@ Run via:
 from datetime import datetime
 import json
 import logging
-from pathlib import Path
 from typing import Any, Dict, Tuple
 
 import joblib

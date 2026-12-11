@@ -19,8 +19,9 @@ import { usePlan } from '../../context/PlanContext';
 import { COUNTRIES_DATA } from '../../data/countriesData';
 import { CostCalculatorService } from '../../services/costCalculator';
 import { CurrencyService } from '../../services/currencyService';
-import { apiService, type CountryEconomicProfile, type FxRateResponse } from '../../services/apiService';
+import { ApiService, isPersistedId, type CountryEconomicProfile, type FxRateResponse } from '../../services/apiService';
 import heroGlobe from '../../assets/hero_globe.jpg';
+import { onboardingStatus } from '../../workflow/onboarding';
 
 export const LandingPage: React.FC = () => {
   const {
@@ -29,6 +30,8 @@ export const LandingPage: React.FC = () => {
     setActiveView,
     setSelectedCountryCode,
   } = usePlan();
+  // The cost estimate is shown only for a submitted plan; there is nothing to estimate before that.
+  const planReady = onboardingStatus(activePlan, isPersistedId(activePlan.id)).completed;
 
   // Shown only when the API returned a value; never a hard-coded figure.
   const gdpPill = (code: string): string => {
@@ -54,8 +57,8 @@ export const LandingPage: React.FC = () => {
       setIsLoadingEconomic(true);
       try {
         const [econRes, fxRes] = await Promise.allSettled([
-          apiService.getEconomicComparison(['SG', 'AE', 'DE']),
-          apiService.getLatestFxRates('USD'),
+          ApiService.getEconomicComparison(['SG', 'AE', 'DE']),
+          ApiService.getLatestFxRates('USD'),
         ]);
 
         if (isMounted) {
@@ -305,13 +308,17 @@ export const LandingPage: React.FC = () => {
               const pop = prof?.indicators?.population;
               const inflation = prof?.indicators?.inflation;
 
-              // Cost calculation from existing model
-              const costs = CostCalculatorService.calculatePlanCosts(activePlan, item.data);
-              const formattedCost = CurrencyService.format(
-                CurrencyService.convert(costs.firstYearTotalUSD, 'USD', currency),
-                currency,
-                true
-              );
+              const formattedCost = planReady
+                ? CurrencyService.format(
+                    CurrencyService.convert(
+                      CostCalculatorService.calculatePlanCosts(activePlan, item.data).firstYearTotalUSD,
+                      'USD',
+                      currency,
+                    ),
+                    currency,
+                    true,
+                  )
+                : null;
 
               return (
                 <div key={item.code} className="country-intel-card">
@@ -366,10 +373,12 @@ export const LandingPage: React.FC = () => {
 
                   {/* Setup & Cost Block */}
                   <div className="country-setup-metrics">
-                    <div className="setup-metric-row">
-                      <span className="setup-label">Est. 1st Year Expansion Cost:</span>
-                      <span className="setup-val">{formattedCost}</span>
-                    </div>
+                    {formattedCost && (
+                      <div className="setup-metric-row">
+                        <span className="setup-label">Est. 1st-year cost for your plan:</span>
+                        <span className="setup-val">{formattedCost}</span>
+                      </div>
+                    )}
                     <div className="setup-metric-row">
                       <span className="setup-label">Foreign Ownership:</span>
                       <span className="setup-val-accent">{item.data.foreignOwnership}</span>

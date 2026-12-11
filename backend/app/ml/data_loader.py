@@ -8,7 +8,7 @@ import logging
 import os
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
@@ -16,7 +16,6 @@ from app.ml.config import (
     COUNTRY_NAME_TO_ISO,
     DATASET_AUDIT_PATH,
     DATASET_DIR,
-    DATASETS_DIR,
     DISCOVERY_DIRS,
 )
 

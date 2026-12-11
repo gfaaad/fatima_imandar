@@ -25,7 +25,6 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.ml.config import MODEL_VERSION
 from app.ml.target_builder import calculate_rule_based_teacher_score
 from app.ml.predict import predict_readiness
 from app.ml.model_registry import get_model_and_metadata

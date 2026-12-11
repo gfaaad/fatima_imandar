@@ -1,6 +1,7 @@
 import type { ExpansionPlan } from '../types';
 
-export const DEFAULT_EXPANSION_PLAN: ExpansionPlan = {
+/** A complete sample plan used only by tests. Never imported by application code. */
+export const SAMPLE_PLAN: ExpansionPlan = {
   id: 'plan-default-saas-sg',
   name: 'Global Expansion Plan',
   createdAt: '2026-08-15',
@@ -82,31 +83,3 @@ export const DEFAULT_EXPANSION_PLAN: ExpansionPlan = {
     infrastructure: 5,
   },
 };
-
-export const MOCK_SAVED_PLANS: ExpansionPlan[] = [
-  DEFAULT_EXPANSION_PLAN,
-  {
-    ...DEFAULT_EXPANSION_PLAN,
-    id: 'plan-uae-support',
-    name: 'Dubai Expansion — Customer Support Hub',
-    targetCountryCode: 'AE',
-    selectedCountries: ['AE', 'SG'],
-    profile: {
-      ...DEFAULT_EXPANSION_PLAN.profile,
-      expansionBudgetHomeCurrency: 4000000,
-      expansionBudgetUSD: 47900,
-    },
-  },
-  {
-    ...DEFAULT_EXPANSION_PLAN,
-    id: 'plan-de-eng',
-    name: 'Germany Expansion — EU Engineering Hub',
-    targetCountryCode: 'DE',
-    selectedCountries: ['DE', 'SG'],
-    profile: {
-      ...DEFAULT_EXPANSION_PLAN.profile,
-      expansionBudgetHomeCurrency: 8000000,
-      expansionBudgetUSD: 95800,
-    },
-  },
-];

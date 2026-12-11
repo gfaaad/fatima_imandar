@@ -6,7 +6,6 @@ Prevents redundant disk I/O on hot API endpoints.
 
 import json
 import logging
-from pathlib import Path
 from typing import Optional, Dict, Any, Tuple
 import joblib
 

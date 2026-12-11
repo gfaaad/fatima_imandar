@@ -12,7 +12,7 @@ import io
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from app.services import rag_service
 

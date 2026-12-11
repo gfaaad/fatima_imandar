@@ -14,7 +14,7 @@ export const DisclaimerBanner: React.FC<Props> = ({ countryCode = 'SG' }) => {
   const score = data.dataConfidenceScore;
 
   return (
-    <p className="ds-disclaimer">
+    <div className="ds-disclaimer">
       <span>
         Guidance only — not a substitute for professional legal, tax or immigration advice.
         <InfoTip label="About this guidance">
@@ -28,6 +28,6 @@ export const DisclaimerBanner: React.FC<Props> = ({ countryCode = 'SG' }) => {
         Data confidence for {data.name}:{' '}
         <span className="ds-strong ds-num">{score}%</span> ({confidenceLabel(score)})
       </span>
-    </p>
+    </div>
   );
 };

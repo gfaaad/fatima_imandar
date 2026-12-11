@@ -4,7 +4,7 @@ import { COUNTRIES_DATA } from '../../data/countriesData';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { CostCalculatorService } from '../../services/costCalculator';
 import { CurrencyService } from '../../services/currencyService';
-import { ApiError, apiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
+import { ApiError, ApiService, type CountryEconomicProfile, type MlPredictionResponse } from '../../services/apiService';
 import { Info, AlertTriangle } from 'lucide-react';
 import { InfoTip, PageHeader } from '../ui/primitives';
 import './countryComparison.css';
@@ -31,7 +31,7 @@ export const CountryComparisonView: React.FC = () => {
     setEconomicError(null);
     try {
       const countryCodes = ['SG', 'AE', 'DE'];
-      const res = await apiService.getEconomicComparison(countryCodes);
+      const res = await ApiService.getEconomicComparison(countryCodes);
       if (res && res.countries) {
         setEconomicData(res.countries);
       }
@@ -63,7 +63,7 @@ export const CountryComparisonView: React.FC = () => {
     const revenue = activePlan.profile.annualRevenueUSD;
     const settled = await Promise.allSettled(
       countryCodes.map((code) =>
-        apiService.predictMlReadiness({
+        ApiService.predictMlReadiness({
           country: code,
           industry: activePlan.profile.industry,
           business_model: activePlan.profile.businessModel,

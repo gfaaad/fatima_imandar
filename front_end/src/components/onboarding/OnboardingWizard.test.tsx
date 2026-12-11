@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OnboardingWizard } from './OnboardingWizard';
-import { DEFAULT_EXPANSION_PLAN } from '../../data/mockPlans';
+import { SAMPLE_PLAN } from '../../test/fixtures';
 import type { ExpansionPlan } from '../../types';
 
 const SAVED_ID = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
@@ -27,7 +27,7 @@ const savedPlan = (p: ExpansionPlan): ExpansionPlan => ({ ...p, id: SAVED_ID });
 const lastSaved = (): ExpansionPlan => ctx.savePlanToApi.mock.calls.at(-1)![0];
 
 beforeEach(() => {
-  activePlan = { ...DEFAULT_EXPANSION_PLAN, workflowState: {} };
+  activePlan = { ...SAMPLE_PLAN, workflowState: {} };
   Object.values(ctx).forEach((f) => f.mockReset());
   ctx.savePlanToApi.mockImplementation(async (p: ExpansionPlan) => savedPlan(p));
   assessRisk.mockReset();
@@ -73,7 +73,7 @@ describe('Expansion form', () => {
     expect(await screen.findByRole('heading', { name: 'Target markets' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /previous/i }));
     await userEvent.click(screen.getByRole('button', { name: /previous/i }));
-    expect(screen.getByRole('textbox', { name: /company name/i })).toHaveValue(DEFAULT_EXPANSION_PLAN.profile.name);
+    expect(screen.getByRole('textbox', { name: /company name/i })).toHaveValue(SAMPLE_PLAN.profile.name);
   });
 
   it('requires a country on the target markets step', async () => {
@@ -108,7 +108,7 @@ describe('Expansion form', () => {
     render(<OnboardingWizard />);
     await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
     expect(lastSaved().workflowState?.onboarding?.completedAt).toBeTruthy();
-    expect(assessRisk).toHaveBeenCalledWith(SAVED_ID, DEFAULT_EXPANSION_PLAN.targetCountryCode);
+    expect(assessRisk).toHaveBeenCalledWith(SAVED_ID, SAMPLE_PLAN.targetCountryCode);
     const summary = await screen.findByText(/generated for/i);
     expect(summary).toHaveTextContent('38 / 100 (moderate)');
     await userEvent.click(screen.getByRole('button', { name: /open analysis/i }));

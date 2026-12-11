@@ -4,7 +4,6 @@ Model Evaluation, Baseline Benchmarking, and Explainability Reporting.
 
 from typing import Any, Dict, List
 import numpy as np
-import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 

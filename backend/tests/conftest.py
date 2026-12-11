@@ -23,7 +23,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import Company, ExpansionPlan, WorkforceRequirement  # Register all models
+import app.models as _models  # noqa: F401  -- registers every model on Base.metadata before create_all
 
 # Isolated SQLite in-memory database with StaticPool
 TEST_DATABASE_URL = "sqlite:///:memory:"

@@ -2,7 +2,7 @@
 Pydantic schemas for foreign exchange rates and budget conversions via Frankfurter API.
 """
 
-from typing import Dict, Optional
+from typing import Dict
 from pydantic import BaseModel, Field
 
 

@@ -352,6 +352,9 @@ const CompanyStep: React.FC<Pick<StepProps, 'draft' | 'setProfile'>> = ({ draft,
       </Field>
       <Field label="Industry">
         <select className="form-select" value={p.industry} onChange={(e) => setProfile({ industry: e.target.value as IndustryType })}>
+          <option value="" disabled>
+            Choose an industry
+          </option>
           {INDUSTRIES.map((i) => (
             <option key={i} value={i}>
               {i}
@@ -365,6 +368,9 @@ const CompanyStep: React.FC<Pick<StepProps, 'draft' | 'setProfile'>> = ({ draft,
           value={p.businessModel}
           onChange={(e) => setProfile({ businessModel: e.target.value as BusinessModelType })}
         >
+          <option value="" disabled>
+            Choose a business model
+          </option>
           {BUSINESS_MODELS.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label}
@@ -377,6 +383,9 @@ const CompanyStep: React.FC<Pick<StepProps, 'draft' | 'setProfile'>> = ({ draft,
       </Field>
       <Field label="Company size">
         <select className="form-select" value={p.companySize} onChange={(e) => setProfile({ companySize: e.target.value })}>
+          <option value="" disabled>
+            Choose a size
+          </option>
           {COMPANY_SIZES.map((s) => (
             <option key={s} value={s}>
               {s.replace('-', '–')}

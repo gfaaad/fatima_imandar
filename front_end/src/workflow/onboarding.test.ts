@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+import { SAMPLE_PLAN } from '../test/fixtures';
+import { createBlankPlan } from '../data/planDefaults';
 import type { ExpansionPlan } from '../types';
 import { draftFromPlan, firstInvalidStep, normaliseWebsite, onboardingStatus, validateStep } from './onboarding';
 
-const plan = (over: Partial<ExpansionPlan> = {}): ExpansionPlan => ({ ...DEFAULT_EXPANSION_PLAN, ...over });
+const plan = (over: Partial<ExpansionPlan> = {}): ExpansionPlan => ({ ...SAMPLE_PLAN, ...over });
 const draft = (over: Partial<ExpansionPlan> = {}) => draftFromPlan(plan(over));
 
 describe('normaliseWebsite', () => {
@@ -69,5 +70,20 @@ describe('onboardingStatus', () => {
     expect(onboardingStatus(plan(), true).completed).toBe(true);
     expect(onboardingStatus(plan(), false).completed).toBe(false);
     expect(onboardingStatus(plan({ workforce: [] }), true).completed).toBe(false);
+  });
+});
+
+describe('createBlankPlan', () => {
+  it('starts a new plan with no company data, so the form must be completed before any analysis', () => {
+    const blank = createBlankPlan();
+    expect(blank.profile.name).toBe('');
+    expect(blank.workforce).toEqual([]);
+    expect(blank.selectedCountries).toEqual([]);
+    expect(firstInvalidStep(draftFromPlan(blank))).toBe(1);
+    expect(onboardingStatus(blank, false)).toMatchObject({ step: 1, completed: false, completedSteps: 0 });
+  });
+
+  it('gives every new plan its own local id', () => {
+    expect(createBlankPlan().id).not.toBe(createBlankPlan().id);
   });
 });

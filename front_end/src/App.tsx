@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { PlanProvider, usePlan } from './context/PlanContext';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { SetPasswordView } from './components/auth/SetPasswordView';
@@ -8,28 +8,44 @@ import { GlobalNavbar } from './components/navigation/GlobalNavbar';
 import './styles/workspace.css';
 import { GlobalFooter } from './components/navigation/GlobalFooter';
 import { LandingPage } from './components/landing/LandingPage';
-import { OnboardingWizard } from './components/onboarding/OnboardingWizard';
-import { FactorsView } from './components/factors/FactorsView';
-import { DashboardOverview } from './components/dashboard/DashboardOverview';
-import { CountryExplorer } from './components/explorer/CountryExplorer';
-import { CountryComparisonView } from './components/comparison/CountryComparisonView';
-import { CostsView } from './components/costs/CostsView';
-import { LabourView } from './components/labour/LabourView';
-import { TaxView } from './components/tax/TaxView';
-import { RegulationsView } from './components/regulations/RegulationsView';
-import { CompetitorLandscapeView } from './components/map/CompetitorLandscapeView';
-import { MarketView } from './components/market/MarketView';
-import { RiskView } from './components/risk/RiskView';
-import { ScenarioSimulatorView } from './components/simulator/ScenarioSimulatorView';
-import { RoadmapView } from './components/roadmap/RoadmapView';
-import { DocumentsView } from './components/documents/DocumentsView';
-import { ReportView } from './components/reports/ReportView';
 import { AIAssistantDrawer } from './components/assistant/AIAssistantDrawer';
 import { SourcesModal } from './components/sources/SourcesModal';
 import { SavedPlansModal } from './components/plans/SavedPlansModal';
+import { InputsRequired } from './components/common/InputsRequired';
+import { isPersistedId } from './services/apiService';
+import { onboardingStatus } from './workflow/onboarding';
+
+/** Views usable before the expansion inputs are submitted. Every other view is analysis. */
+const INPUT_VIEWS = new Set(['onboarding', 'documents']);
+
+/** Pages load on first use, so the home page does not download every view (or the map library). */
+const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+
+const VIEWS: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
+  onboarding: page(() => import('./components/onboarding/OnboardingWizard'), 'OnboardingWizard'),
+  factors: page(() => import('./components/factors/FactorsView'), 'FactorsView'),
+  overview: page(() => import('./components/dashboard/DashboardOverview'), 'DashboardOverview'),
+  explorer: page(() => import('./components/explorer/CountryExplorer'), 'CountryExplorer'),
+  comparison: page(() => import('./components/comparison/CountryComparisonView'), 'CountryComparisonView'),
+  costs: page(() => import('./components/costs/CostsView'), 'CostsView'),
+  labour: page(() => import('./components/labour/LabourView'), 'LabourView'),
+  tax: page(() => import('./components/tax/TaxView'), 'TaxView'),
+  regulations: page(() => import('./components/regulations/RegulationsView'), 'RegulationsView'),
+  competitors: page(() => import('./components/map/CompetitorLandscapeView'), 'CompetitorLandscapeView'),
+  market: page(() => import('./components/market/MarketView'), 'MarketView'),
+  risk: page(() => import('./components/risk/RiskView'), 'RiskView'),
+  simulator: page(() => import('./components/simulator/ScenarioSimulatorView'), 'ScenarioSimulatorView'),
+  roadmap: page(() => import('./components/roadmap/RoadmapView'), 'RoadmapView'),
+  documents: page(() => import('./components/documents/DocumentsView'), 'DocumentsView'),
+  reports: page(() => import('./components/reports/ReportView'), 'ReportView'),
+};
 
 const AppContent: React.FC = () => {
-  const { activeView } = usePlan();
+  const { activeView, activePlan } = usePlan();
+  const inputsComplete = onboardingStatus(activePlan, isPersistedId(activePlan.id)).completed;
+  const locked = !INPUT_VIEWS.has(activeView) && !inputsComplete;
+  const View = VIEWS[activeView];
 
   return (
     <div className="app-shell">
@@ -45,22 +61,13 @@ const AppContent: React.FC = () => {
         /* Full-width workspace; the top navigation is the only navigation. */
         <div className="workflow-layout">
           <main className="app-main-canvas workflow-main">
-            {activeView === 'overview' && <DashboardOverview />}
-            {activeView === 'onboarding' && <OnboardingWizard />}
-            {activeView === 'factors' && <FactorsView />}
-            {activeView === 'explorer' && <CountryExplorer />}
-            {activeView === 'comparison' && <CountryComparisonView />}
-            {activeView === 'costs' && <CostsView />}
-            {activeView === 'labour' && <LabourView />}
-            {activeView === 'tax' && <TaxView />}
-            {activeView === 'regulations' && <RegulationsView />}
-            {activeView === 'competitors' && <CompetitorLandscapeView />}
-            {activeView === 'market' && <MarketView />}
-            {activeView === 'risk' && <RiskView />}
-            {activeView === 'simulator' && <ScenarioSimulatorView />}
-            {activeView === 'roadmap' && <RoadmapView />}
-            {activeView === 'documents' && <DocumentsView />}
-            {activeView === 'reports' && <ReportView />}
+            {locked ? (
+              <InputsRequired />
+            ) : View ? (
+              <Suspense fallback={<p className="ds-muted" aria-busy="true">Loading…</p>}>
+                <View />
+              </Suspense>
+            ) : null}
           </main>
         </div>
       )}

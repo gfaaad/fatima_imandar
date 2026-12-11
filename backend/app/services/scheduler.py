@@ -6,7 +6,6 @@ started in tests (ENVIRONMENT == "test") or when SCHEDULER_ENABLED is false.
 """
 
 import logging
-import os
 from typing import Callable, List, Tuple
 
 from app.core.config import settings
@@ -25,7 +24,7 @@ def register_job(job_id: str, func: Callable, **trigger_kwargs) -> None:
 def _enabled() -> bool:
     if settings.ENVIRONMENT == "test":
         return False
-    return os.getenv("SCHEDULER_ENABLED", "true").lower() not in ("0", "false", "no")
+    return settings.SCHEDULER_ENABLED
 
 
 def start_scheduler() -> None:

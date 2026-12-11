@@ -1,8 +1,7 @@
 import React from 'react';
-import { X, FolderKanban, Trash2, RefreshCw, AlertCircle } from 'lucide-react';
+import { X, FolderKanban, Trash2, RefreshCw, AlertCircle, Plus } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import { CurrencyService } from '../../services/currencyService';
-import { API_BASE_URL } from '../../config/api';
 
 export const SavedPlansModal: React.FC = () => {
   const {
@@ -16,6 +15,7 @@ export const SavedPlansModal: React.FC = () => {
     isLoading,
     apiError,
     clearApiError,
+    startNewPlan,
   } = usePlan();
 
   if (!isSavedPlansOpen) return null;
@@ -143,9 +143,15 @@ export const SavedPlansModal: React.FC = () => {
         )}
 
         <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Saved in Supabase PostgreSQL via the ARGUS API ({API_BASE_URL.replace(/^https?:\/\//, '')})
-          </span>
+          <button
+            className="btn-primary"
+            onClick={() => {
+              startNewPlan();
+              setIsSavedPlansOpen(false);
+            }}
+          >
+            <Plus size={15} /> New expansion
+          </button>
           <button className="btn-secondary" onClick={() => setIsSavedPlansOpen(false)}>
             Close
           </button>

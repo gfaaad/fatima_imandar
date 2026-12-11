@@ -6,7 +6,7 @@ import type {
   NotificationItem,
   CompanyRecord,
 } from '../types';
-import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+import { createBlankPlan } from '../data/planDefaults';
 import { ApiService, ApiError, isPersistedId, newPlanId } from '../services/apiService';
 import { CurrencyService } from '../services/currencyService';
 import { onboardingStatus } from '../workflow/onboarding';
@@ -45,7 +45,8 @@ interface PlanContextType {
   fetchNotifications: () => Promise<void>;
   syncStatus: SyncStatus;
   toggleChecklistItem: (id: string) => void;
-  resetToDemo: () => void;
+  /** Start a new, empty expansion plan and open its input form. */
+  startNewPlan: () => void;
 }
 
 const PlanContext = createContext<PlanContextType | undefined>(undefined);
@@ -58,9 +59,9 @@ const errorMessage = (err: unknown) =>
   err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err);
 
 export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePlan, setActivePlanState] = useState<ExpansionPlan>(DEFAULT_EXPANSION_PLAN);
+  const [activePlan, setActivePlanState] = useState<ExpansionPlan>(createBlankPlan);
   const [activeView, setActiveView] = useState<string>('landing');
-  const [currency, setCurrency] = useState<CurrencyCode>('INR');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>('SG');
 
   // Modals
@@ -254,7 +255,7 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (remaining.length > 0) {
           await selectPlanById(remaining[0].id);
         } else {
-          applyPlan(DEFAULT_EXPANSION_PLAN);
+          applyPlan(createBlankPlan());
         }
       }
       return true;
@@ -290,11 +291,17 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commitPlan({ ...prev, completedChecklistIds: completed, updatedAt: today() });
   };
 
-  const resetToDemo = () => {
-    applyPlan(DEFAULT_EXPANSION_PLAN);
-    setCurrency('INR');
-    setSelectedCountryCode('SG');
-    setActiveView('overview');
+  const startNewPlan = () => {
+    // Save pending edits of the current plan first (the sync captures it before the switch).
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+      void runSnapshotSync();
+    }
+    applyPlan(createBlankPlan());
+    setApiError(null);
+    setSyncStatus('idle');
+    setActiveView('onboarding');
   };
 
   return (
@@ -333,7 +340,7 @@ export const PlanProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchNotifications,
         syncStatus,
         toggleChecklistItem,
-        resetToDemo,
+        startNewPlan,
       }}
     >
       {children}

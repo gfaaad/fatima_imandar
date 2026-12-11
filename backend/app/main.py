@@ -5,7 +5,6 @@ ARGUS AI Business Expansion Advisor - FastAPI Main Application.
 from contextlib import asynccontextmanager
 import asyncio
 import logging
-import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import api_router, health_router
@@ -16,7 +15,7 @@ from app.db.session import get_engine
 
 # Configure logging
 logging.basicConfig(
-    level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
+    level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("argus.backend")

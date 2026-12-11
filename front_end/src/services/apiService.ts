@@ -10,7 +10,7 @@ import type {
   NotificationItem,
   RoleRequirement,
 } from '../types';
-import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+import { DEFAULT_FACTOR_WEIGHTS, DEFAULT_PRIORITIES, createBlankPlan } from '../data/planDefaults';
 import { getAccessToken, getActiveWorkspaceId } from '../auth/supabaseClient';
 import { API_BASE_URL, HEALTH_PATH, READINESS_PATH, apiUrl } from '../config/api';
 
@@ -58,24 +58,6 @@ export const API_ERROR_EVENT = 'argus:api-error';
 export const BACKEND_UNREACHABLE = 'backend_unreachable';
 export const DATABASE_UNAVAILABLE = 'database_unavailable';
 const APP_WIDE_CODES = new Set(['migration_pending', DATABASE_UNAVAILABLE]);
-
-/** Fired after an action that saves a plan artifact (risk run, simulation,
- * report, document upload/review) so the workflow progress can refresh. */
-export const PLAN_ARTIFACTS_EVENT = 'argus:plan-artifacts-changed';
-function artifactsChanged(): void {
-  window.dispatchEvent(new Event(PLAN_ARTIFACTS_EVENT));
-}
-
-export interface PlanProgress {
-  plan_id: string;
-  workforce_roles: number;
-  documents_uploaded: number;
-  documents_reviewed: number;
-  risk_assessments: number;
-  simulation_runs: number;
-  reports: number;
-  last_activity_at: string | null;
-}
 
 function broadcast(error: ApiError): void {
   window.dispatchEvent(new CustomEvent(API_ERROR_EVENT, { detail: error }));
@@ -239,36 +221,43 @@ export function mapBackendPlanToExpansionPlan(raw: BackendPlan): ExpansionPlan {
     ? raw.workforce.map(mapBackendWorkforceToRoleRequirement)
     : [];
 
+  // Missing fields stay blank so the expansion form asks for them; no placeholder company is filled in.
+  const blank = createBlankPlan().profile;
+  const targetCountryCode = raw.target_country_code || (profileData.targetCountryCode as string) || '';
   return {
     id: raw.id,
     name: raw.name || raw.title || 'Expansion Plan',
     companyId: raw.company_id,
     createdAt: (raw.created_at || new Date().toISOString()).split('T')[0],
     updatedAt: (raw.updated_at || new Date().toISOString()).split('T')[0],
-    targetCountryCode: raw.target_country_code || (profileData.targetCountryCode as string) || 'SG',
-    selectedCountries: (profileData.selectedCountries as string[]) || ['SG', 'AE', 'DE'],
+    targetCountryCode,
+    selectedCountries: Array.isArray(profileData.selectedCountries)
+      ? (profileData.selectedCountries as string[])
+      : targetCountryCode
+        ? [targetCountryCode]
+        : [],
     completedChecklistIds: raw.completed_checklist || raw.completedChecklistIds || [],
     costOverrides: raw.cost_overrides || raw.costOverrides || {},
     factorWeights: {
-      ...DEFAULT_EXPANSION_PLAN.factorWeights,
+      ...DEFAULT_FACTOR_WEIGHTS,
       ...(raw.factor_weights || raw.factorWeights || {}),
     },
     priorities: {
-      ...DEFAULT_EXPANSION_PLAN.priorities,
-      ...((profileData.priorities as typeof DEFAULT_EXPANSION_PLAN.priorities) || {}),
+      ...DEFAULT_PRIORITIES,
+      ...((profileData.priorities as typeof DEFAULT_PRIORITIES) || {}),
     },
     objectives: Array.isArray(profileData.objectives)
       ? (profileData.objectives as ExpansionPlan['objectives'])
-      : ['Enter a new market'],
+      : [],
     profile: {
-      ...DEFAULT_EXPANSION_PLAN.profile,
+      ...blank,
       ...profileData,
-      name: (profileData.name as string) || raw.title || DEFAULT_EXPANSION_PLAN.profile.name,
-      currentCountry: (profileData.currentCountry as string) || (raw.company?.headquarters_country as string) || 'India',
-      industry: (profileData.industry as ExpansionPlan['profile']['industry']) || 'Software / SaaS',
+      name: (profileData.name as string) || raw.company?.name || '',
+      currentCountry: (profileData.currentCountry as string) || raw.company?.headquarters_country || '',
+      industry: ((profileData.industry as string) || raw.company?.industry || '') as ExpansionPlan['profile']['industry'],
       expansionBudgetHomeCurrency: Number(raw.budget ?? profileData.expansionBudgetHomeCurrency ?? 0),
-      homeCurrency: (raw.currency as ExpansionPlan['profile']['homeCurrency']) || 'INR',
-      timeline: (raw.timeline as string) || (profileData.timeline as string) || '3-6 months',
+      homeCurrency: (raw.currency as ExpansionPlan['profile']['homeCurrency']) || blank.homeCurrency,
+      timeline: (raw.timeline as string) || (profileData.timeline as string) || blank.timeline,
     },
     // A saved plan with no roles has no roles — never substitute demo data.
     workforce,
@@ -294,7 +283,7 @@ function toSnapshotPayload(plan: ExpansionPlan) {
     company: {
       id: isPersistedId(plan.companyId) ? plan.companyId : null,
       name: profile.name || plan.name,
-      headquarters_country: profile.currentCountry || 'India',
+      headquarters_country: profile.currentCountry,
       industry: profile.industry,
       business_scale: profile.companySize || null,
       expansion_objective: plan.objectives?.[0] || null,
@@ -306,9 +295,9 @@ function toSnapshotPayload(plan: ExpansionPlan) {
       website: normaliseWebsite(profile.website),
     },
     title: plan.name,
-    target_country_code: (plan.targetCountryCode || 'SG').toUpperCase(),
+    target_country_code: plan.targetCountryCode.toUpperCase(),
     budget: profile.expansionBudgetHomeCurrency ?? null,
-    currency: profile.homeCurrency || 'INR',
+    currency: profile.homeCurrency || 'USD',
     timeline: profile.timeline || null,
     factor_weights: plan.factorWeights,
     // profile_data always carries the complete set, so no field can be dropped by a partial update.
@@ -371,60 +360,8 @@ export const ApiService = {
     }));
   },
 
-  async getCompany(companyId: string): Promise<CompanyRecord> {
-    const c = await request<BackendCompany>(`/api/v1/companies/${companyId}`);
-    return {
-      id: c.id,
-      name: c.name,
-      headquarters_country: c.headquarters_country,
-      current_country: c.headquarters_country,
-      industry: c.industry,
-      business_scale: c.business_scale,
-      company_size: c.business_scale,
-      expansion_objective: c.expansion_objective,
-      created_at: c.created_at,
-      updated_at: c.updated_at,
-    };
-  },
-
-  async createCompany(data: {
-    name: string;
-    current_country: string;
-    industry: string;
-    company_size?: string;
-    expansion_objective?: string;
-  }): Promise<CompanyRecord> {
-    const c = await request<BackendCompany>('/api/v1/companies', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: data.name,
-        current_country: data.current_country,
-        headquarters_country: data.current_country,
-        industry: data.industry,
-        business_scale: data.company_size || '11-50 employees',
-        expansion_objective: data.expansion_objective,
-      }),
-    });
-    return {
-      id: c.id,
-      name: c.name,
-      headquarters_country: c.headquarters_country,
-      current_country: c.headquarters_country,
-      industry: c.industry,
-      business_scale: c.business_scale,
-      company_size: c.business_scale,
-      expansion_objective: c.expansion_objective,
-      created_at: c.created_at,
-      updated_at: c.updated_at,
-    };
-  },
-
   // Plans
   /** Counts of saved work for a plan; the workflow derives step completion from it. */
-  async getPlanProgress(planId: string): Promise<PlanProgress> {
-    return request<PlanProgress>(`/api/v1/plans/${planId}/progress`);
-  },
-
   async getPlans(companyId?: string): Promise<ExpansionPlan[]> {
     const endpoint = companyId ? `/api/v1/plans?company_id=${companyId}` : '/api/v1/plans';
     const list = await request<BackendPlan[]>(endpoint);
@@ -473,65 +410,6 @@ export const ApiService = {
   },
 
   /** @deprecated Non-atomic (company, plan and each role are separate requests). Use savePlanSnapshot. */
-  async createPlan(plan: ExpansionPlan, companyId?: string): Promise<ExpansionPlan> {
-    let targetCompanyId = companyId || plan.companyId;
-
-    // If companyId is not provided, register the company first
-    if (!targetCompanyId) {
-      const company = await this.createCompany({
-        name: plan.profile.name || plan.name,
-        current_country: plan.profile.currentCountry || 'India',
-        industry: plan.profile.industry || 'Software / SaaS',
-        company_size: plan.profile.companySize || '11-50 employees',
-        expansion_objective: plan.objectives?.[0] || 'Enter a new market',
-      });
-      targetCompanyId = company.id;
-    }
-
-    const payload = {
-      company_id: targetCompanyId,
-      title: plan.name,
-      target_country_code: plan.targetCountryCode || 'SG',
-      budget: plan.profile.expansionBudgetHomeCurrency,
-      currency: plan.profile.homeCurrency || 'INR',
-      timeline: plan.profile.timeline || '3-6 months',
-      factor_weights: plan.factorWeights,
-      profile_data: {
-        ...plan.profile,
-        objectives: plan.objectives,
-        selectedCountries: plan.selectedCountries,
-        priorities: plan.priorities,
-      },
-      cost_overrides: plan.costOverrides || {},
-      completed_checklist: plan.completedChecklistIds || [],
-    };
-
-    const createdPlan = await request<BackendPlan>('/api/v1/plans', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-
-    // Persist workforce requirements under this plan
-    const createdWorkforce: RoleRequirement[] = [];
-    if (Array.isArray(plan.workforce) && plan.workforce.length > 0) {
-      for (const w of plan.workforce) {
-        try {
-          const added = await this.addWorkforceItem(createdPlan.id, w);
-          createdWorkforce.push(added);
-        } catch (err) {
-          console.warn('Could not persist workforce role:', w.role, err);
-        }
-      }
-    }
-
-    const result = mapBackendPlanToExpansionPlan(createdPlan);
-    if (createdWorkforce.length > 0) {
-      result.workforce = createdWorkforce;
-    }
-    result.companyId = targetCompanyId;
-    return result;
-  },
-
   async updatePlan(planId: string, updates: Partial<ExpansionPlan>): Promise<ExpansionPlan> {
     const payload: Record<string, unknown> = {};
 
@@ -563,59 +441,6 @@ export const ApiService = {
 
   async deletePlan(planId: string): Promise<void> {
     await request<void>(`/api/v1/plans/${planId}`, {
-      method: 'DELETE',
-    });
-  },
-
-  // Workforce Requirements
-  async getPlanWorkforce(planId: string): Promise<RoleRequirement[]> {
-    const list = await request<BackendWorkforce[]>(`/api/v1/plans/${planId}/workforce`);
-    return list.map(mapBackendWorkforceToRoleRequirement);
-  },
-
-  async addWorkforceItem(planId: string, item: RoleRequirement): Promise<RoleRequirement> {
-    const payload = {
-      role_category: item.role,
-      headcount: item.count,
-      experience_level: item.experience,
-      hiring_preference: item.preference,
-      work_mode: item.workMode || 'On-site',
-      expected_monthly_salary: item.salaryExpectationMonthlyUSD || 0,
-      currency: 'INR',
-    };
-
-    const added = await request<BackendWorkforce>(`/api/v1/plans/${planId}/workforce`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-
-    return mapBackendWorkforceToRoleRequirement(added);
-  },
-
-  async updateWorkforceItem(
-    workforceId: string,
-    updates: Partial<RoleRequirement>
-  ): Promise<RoleRequirement> {
-    const payload: Record<string, unknown> = {};
-    if (updates.role) payload.role_category = updates.role;
-    if (updates.count !== undefined) payload.headcount = updates.count;
-    if (updates.experience) payload.experience_level = updates.experience;
-    if (updates.preference) payload.hiring_preference = updates.preference;
-    if (updates.workMode) payload.work_mode = updates.workMode;
-    if (updates.salaryExpectationMonthlyUSD !== undefined) {
-      payload.expected_monthly_salary = updates.salaryExpectationMonthlyUSD;
-    }
-
-    const updated = await request<BackendWorkforce>(`/api/v1/workforce/${workforceId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-
-    return mapBackendWorkforceToRoleRequirement(updated);
-  },
-
-  async deleteWorkforceItem(workforceId: string): Promise<void> {
-    await request<void>(`/api/v1/workforce/${workforceId}`, {
       method: 'DELETE',
     });
   },
@@ -665,21 +490,6 @@ export const ApiService = {
     return request<FxRateResponse>(`/api/v1/fx/latest?base=${encodeURIComponent(base)}`);
   },
 
-  async convertCurrency(params: {
-    amount: number;
-    from: string;
-    to: string;
-  }): Promise<FxConvertResponse> {
-    return request<FxConvertResponse>('/api/v1/fx/convert', {
-      method: 'POST',
-      body: JSON.stringify({
-        amount: params.amount,
-        from_currency: params.from,
-        to_currency: params.to,
-      }),
-    });
-  },
-
   // ---------------------------------------------------------------------------
   // Machine Learning Expansion Readiness Scoring
   // ---------------------------------------------------------------------------
@@ -700,14 +510,6 @@ export const ApiService = {
     });
   },
 
-  async getMlModelInfo(): Promise<MlModelInfoResponse> {
-    return request<MlModelInfoResponse>('/api/v1/ml/model-info');
-  },
-
-  async getDatasetAudit(): Promise<DatasetAuditResponse> {
-    return request<DatasetAuditResponse>('/api/v1/ml/dataset-audit');
-  },
-
   // ---------------------------------------------------------------------------
   // Regulatory RAG Knowledge Assistant
   // ---------------------------------------------------------------------------
@@ -723,23 +525,16 @@ export const ApiService = {
     return request<RegulatoryChangeItem[]>('/api/v1/regulatory/changes');
   },
 
-  async checkRegulatorySources(countryCode?: string): Promise<{ checked: number; results: { source: string; status: string }[] }> {
-    const qs = countryCode ? `?only_due=false&country_code=${encodeURIComponent(countryCode)}` : '?only_due=false';
-    return request(`/api/v1/regulatory/sources/check${qs}`, { method: 'POST' });
-  },
-
   // ---------------------------------------------------------------------------
   // Analytics: risk, Monte Carlo, reports, documents
   // ---------------------------------------------------------------------------
   async assessRisk(planId: string, countryCode: string): Promise<RiskAssessmentResponse> {
     const res = await request<RiskAssessmentResponse>(`/api/v1/plans/${planId}/risk?country=${encodeURIComponent(countryCode)}`, { method: 'POST' });
-    artifactsChanged();
     return res;
   },
 
   async runSimulation(planId: string, body: SimulationRequestBody): Promise<SimulationResponse> {
     const res = await request<SimulationResponse>(`/api/v1/plans/${planId}/simulations`, { method: 'POST', body: JSON.stringify(body) });
-    artifactsChanged();
     return res;
   },
 
@@ -756,7 +551,6 @@ export const ApiService = {
       throw new ApiError(res.status, String(msg));
     }
     const blob = await res.blob();
-    artifactsChanged();
     return blob;
   },
 
@@ -765,12 +559,7 @@ export const ApiService = {
     form.append('file', file);
     if (planId) form.append('plan_id', planId);
     const res = await request<UploadedDocumentResponse>('/api/v1/documents', { method: 'POST', body: form });
-    artifactsChanged();
     return res;
-  },
-
-  async listDocuments(): Promise<UploadedDocumentResponse[]> {
-    return request<UploadedDocumentResponse[]>('/api/v1/documents');
   },
 
   async reviewDocument(id: string, decision: 'applied' | 'rejected', acceptedFields: Record<string, unknown>): Promise<UploadedDocumentResponse> {
@@ -778,7 +567,6 @@ export const ApiService = {
       method: 'POST',
       body: JSON.stringify({ decision, accepted_fields: acceptedFields }),
     });
-    artifactsChanged();
     return res;
   },
 
@@ -798,7 +586,6 @@ export const ApiService = {
   },
 };
 
-export const apiService = ApiService;
 
 
 // -----------------------------------------------------------------------------
@@ -874,18 +661,6 @@ export interface FxRateResponse {
   cached: boolean;
 }
 
-export interface FxConvertResponse {
-  source_currency: string;
-  target_currency: string;
-  amount: number;
-  converted_amount: number;
-  rate: number;
-  date: string;
-  source: string;
-  disclaimer: string;
-  retrieved_at: string;
-}
-
 // -----------------------------------------------------------------------------
 // Type Definitions for ML Readiness Score
 // -----------------------------------------------------------------------------
@@ -915,26 +690,6 @@ export interface MlPredictionResponse {
   explanation: MlExplanation;
   data_quality_warnings: string[];
   limitations: string[];
-}
-
-export interface MlModelInfoResponse {
-  model_name: string;
-  model_version: string;
-  trained_at: string;
-  features: string[];
-  training_samples: number;
-  test_samples: number;
-  test_metrics: Record<string, number>;
-  surrogate_teacher: string;
-  disclaimer: string;
-}
-
-export interface DatasetAuditResponse {
-  status: string;
-  datasets_detected: number;
-  country_coverage: Record<string, boolean>;
-  files: Array<Record<string, unknown>>;
-  recommendations: string[];
 }
 
 // -----------------------------------------------------------------------------

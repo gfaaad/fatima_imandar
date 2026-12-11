@@ -5,7 +5,6 @@ to train an ML approximation without random target synthesis.
 """
 
 from typing import Any, Dict, Optional
-import math
 
 
 def calculate_rule_based_teacher_score(

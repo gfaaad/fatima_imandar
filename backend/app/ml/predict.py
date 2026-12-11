@@ -6,15 +6,13 @@ mandatory limitations.
 """
 
 import logging
-from typing import Dict, Any, List, Optional
-import pandas as pd
+from typing import Dict, Any, Optional
 import numpy as np
 
 from app.ml.config import (
     MODEL_VERSION,
     CANONICAL_COUNTRIES,
-    COUNTRY_NAME_TO_ISO,
-    ALL_FEATURE_COLUMNS
+    COUNTRY_NAME_TO_ISO
 )
 from app.ml.data_validation import validate_profile_inputs
 from app.ml.feature_engineering import extract_features_from_dict

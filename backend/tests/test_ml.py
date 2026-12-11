@@ -16,9 +16,6 @@ import pytest
 
 from app.ml.config import (
     ALL_FEATURE_COLUMNS,
-    CANONICAL_COUNTRIES,
-    CATEGORICAL_FEATURES,
-    NUMERIC_FEATURES,
 )
 from app.ml.data_loader import (
     detect_country_columns,
@@ -28,15 +25,12 @@ from app.ml.data_loader import (
 )
 from app.ml.data_validation import (
     check_training_data_leakage,
-    validate_profile_inputs,
 )
 from app.ml.feature_engineering import (
     extract_features_from_dict,
-    generate_surrogate_training_dataset,
 )
 from app.ml.target_builder import calculate_rule_based_teacher_score
 from app.ml.predict import predict_readiness
-from app.ml.preprocessing import build_preprocessor_pipeline
 
 
 def test_normalize_country_code():

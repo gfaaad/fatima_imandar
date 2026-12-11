@@ -19,13 +19,12 @@ import difflib
 import hashlib
 import logging
 import re
-import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
 from bs4 import BeautifulSoup
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings

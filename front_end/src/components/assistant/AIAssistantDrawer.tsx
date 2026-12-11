@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { X, Send, Sparkles, BookOpen } from 'lucide-react';
 import { usePlan } from '../../context/PlanContext';
 import { safeHttpUrl } from '../../utils/safe';
-import { apiService } from '../../services/apiService';
+import { ApiService, isPersistedId } from '../../services/apiService';
 import { ScoringEngine } from '../../services/scoringEngine';
 import { COUNTRIES_DATA } from '../../data/countriesData';
+import { onboardingStatus } from '../../workflow/onboarding';
 
 
 interface ChatMessage {
@@ -21,17 +22,22 @@ const nowLabel = () => new Date().toLocaleTimeString([], { hour: '2-digit', minu
 export const AIAssistantDrawer: React.FC = () => {
   const { isAssistantOpen, setIsAssistantOpen, activePlan, selectedCountryCode } = usePlan();
   const country = COUNTRIES_DATA[selectedCountryCode] || COUNTRIES_DATA['SG'];
-  const scoreObj = ScoringEngine.calculateCountryScore(activePlan, country);
+  // Scores exist only for a submitted plan; before that the assistant answers regulatory questions only.
+  const inputsComplete = onboardingStatus(activePlan, isPersistedId(activePlan.id)).completed;
+  const scoreObj = inputsComplete ? ScoringEngine.calculateCountryScore(activePlan, country) : null;
 
   const [inputMessage, setInputMessage] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'm1',
-      sender: 'assistant',
-      text: `I can answer regulatory questions from the indexed official sources for ${country.name}, and explain how the readiness score for **${activePlan.profile.name}** was calculated (currently **${scoreObj.readinessScore}/100** for ${country.name}).\n\nAnswers cite the passages they rely on; anything the sources do not cover is reported as not covered.`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // The greeting is derived on every render, so it always describes the plan that is open now.
+  const sourcesNote = 'Answers cite the passages they rely on; anything the sources do not cover is reported as not covered.';
+  const intro: ChatMessage = {
+    id: 'intro',
+    sender: 'assistant',
+    text: scoreObj
+      ? `I can answer regulatory questions from the indexed official sources for ${country.name}, and explain how the readiness score for **${activePlan.profile.name}** was calculated (currently **${scoreObj.readinessScore}/100** for ${country.name}).\n\n${sourcesNote}`
+      : `I can answer regulatory questions from the indexed official sources for ${country.name}. Readiness scores are available after you submit your expansion inputs.\n\n${sourcesNote}`,
+    timestamp: '',
+  };
 
   const [isThinking, setIsThinking] = useState(false);
 
@@ -54,7 +60,7 @@ export const AIAssistantDrawer: React.FC = () => {
 
     try {
       // Score questions are answered from the scoring engine's own computed factors.
-      if (/\b(why|score|scored|recommend\w*)\b/i.test(queryText)) {
+      if (scoreObj && /\b(why|score|scored|recommend\w*)\b/i.test(queryText)) {
         const factors = [...scoreObj.factors].sort(
           (x, y) => Math.abs(y.scoreContribution) - Math.abs(x.scoreContribution),
         );
@@ -77,7 +83,7 @@ export const AIAssistantDrawer: React.FC = () => {
         return;
       }
 
-      const res = await apiService.queryRegulatoryAssistant({
+      const res = await ApiService.queryRegulatoryAssistant({
         query: queryText,
         country_code: country.code,
         top_k: 4,
@@ -174,7 +180,7 @@ export const AIAssistantDrawer: React.FC = () => {
 
         {/* Chat History */}
         <div style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {messages.map((m) => (
+          {[intro, ...messages].map((m) => (
             <div
               key={m.id}
               style={{
@@ -221,7 +227,7 @@ export const AIAssistantDrawer: React.FC = () => {
                 )}
               </div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', textAlign: m.sender === 'user' ? 'right' : 'left' }}>
-                {m.timestamp}
+                {m.timestamp || null}
               </div>
             </div>
           ))}

@@ -1,6 +1,6 @@
 import type { CurrencyCode, CurrencyRate } from '../types';
 import { SUPPORTED_CURRENCIES } from '../data/countriesData';
-import { apiService, type FxRateResponse } from './apiService';
+import { ApiService, type FxRateResponse } from './apiService';
 
 // Mutable working cache initialized from verified baseline currencies
 let currentRates: Record<string, CurrencyRate> = { ...SUPPORTED_CURRENCIES };
@@ -69,7 +69,7 @@ export class CurrencyService {
    */
   public static async syncLiveRates(): Promise<boolean> {
     try {
-      const fxData = await apiService.getLatestFxRates('USD');
+      const fxData = await ApiService.getLatestFxRates('USD');
       if (fxData && fxData.rates) {
         this.updateRatesFromApi(fxData);
         return true;

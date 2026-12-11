@@ -10,7 +10,7 @@ import './expansionEntry.css';
  * incomplete step, or open the analysis once it has been submitted.
  */
 export const ExpansionEntry: React.FC = () => {
-  const { activePlan, setActiveView } = usePlan();
+  const { activePlan, setActiveView, startNewPlan } = usePlan();
   const status = onboardingStatus(activePlan, isPersistedId(activePlan.id));
   const started = status.completed || !!activePlan.workflowState?.onboarding?.step;
   const next = FORM_STEPS[status.step - 1];
@@ -69,6 +69,16 @@ export const ExpansionEntry: React.FC = () => {
               </button>
               <button type="button" className="xe__link" onClick={() => open('onboarding')}>
                 Edit inputs
+              </button>
+              <button
+                type="button"
+                className="xe__link"
+                onClick={() => {
+                  startNewPlan();
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                New expansion
               </button>
             </>
           ) : (

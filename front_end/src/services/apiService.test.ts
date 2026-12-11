@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ApiService, API_ERROR_EVENT, isPersistedId, mapBackendPlanToExpansionPlan } from './apiService';
-import { DEFAULT_EXPANSION_PLAN } from '../data/mockPlans';
+import { SAMPLE_PLAN } from '../test/fixtures';
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
   return vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('isPersistedId', () => {
   it('distinguishes server UUIDs from demo ids', () => {
     expect(isPersistedId('3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e')).toBe(true);
-    expect(isPersistedId(DEFAULT_EXPANSION_PLAN.id)).toBe(false);
+    expect(isPersistedId(SAMPLE_PLAN.id)).toBe(false);
     expect(isPersistedId('wf-1712345')).toBe(false);
     expect(isPersistedId(undefined)).toBe(false);
   });
@@ -42,6 +42,15 @@ describe('mapBackendPlanToExpansionPlan', () => {
   it('does not invent a budget', () => {
     const plan = mapBackendPlanToExpansionPlan(base as never);
     expect(plan.profile.expansionBudgetHomeCurrency).toBe(0);
+  });
+
+  it('leaves missing company fields blank instead of filling in a sample company', () => {
+    const plan = mapBackendPlanToExpansionPlan({ ...base, profile_data: {} } as never);
+    expect(plan.profile.name).toBe('');
+    expect(plan.profile.industry).toBe('');
+    expect(plan.profile.currentCountry).toBe('');
+    expect(plan.objectives).toEqual([]);
+    expect(plan.selectedCountries).toEqual(['AE']);
   });
 });
 
@@ -84,7 +93,7 @@ describe('request error handling', () => {
 
 describe('savePlanSnapshot', () => {
   it('refuses demo ids so a retry can never create a duplicate', async () => {
-    await expect(ApiService.savePlanSnapshot(DEFAULT_EXPANSION_PLAN)).rejects.toThrow(/UUID/);
+    await expect(ApiService.savePlanSnapshot(SAMPLE_PLAN)).rejects.toThrow(/UUID/);
   });
 
   it('PUTs the full plan to the idempotent snapshot endpoint with USD salaries', async () => {
@@ -93,7 +102,7 @@ describe('savePlanSnapshot', () => {
       created: true,
       plan: { id, company_id: '11111111-1111-4111-8111-111111111111', title: 'x', workforce: [] },
     });
-    const plan = { ...DEFAULT_EXPANSION_PLAN, id };
+    const plan = { ...SAMPLE_PLAN, id };
     const res = await ApiService.savePlanSnapshot(plan);
     expect(res.created).toBe(true);
     const [url, init] = spy.mock.calls[0];
@@ -110,10 +119,10 @@ describe('savePlanSnapshot', () => {
     const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
     const spy = mockFetch(200, { created: false, plan: { id, title: 'x', workforce: [] } });
     const plan = {
-      ...DEFAULT_EXPANSION_PLAN,
+      ...SAMPLE_PLAN,
       id,
-      profile: { ...DEFAULT_EXPANSION_PLAN.profile, website: 'acme.com', currentEmployees: 24, annualRevenueUSD: 450000 },
-      workforce: [{ ...DEFAULT_EXPANSION_PLAN.workforce[0], languageRequirement: 'German B2', qualification: 'CFA' }],
+      profile: { ...SAMPLE_PLAN.profile, website: 'acme.com', currentEmployees: 24, annualRevenueUSD: 450000 },
+      workforce: [{ ...SAMPLE_PLAN.workforce[0], languageRequirement: 'German B2', qualification: 'CFA' }],
     };
     await ApiService.savePlanSnapshot(plan);
     const body = JSON.parse(String(spy.mock.calls[0][1]?.body));
@@ -129,7 +138,7 @@ describe('savePlanSnapshot', () => {
   it('leaves an unusable website unset instead of failing the save', async () => {
     const id = '3f2b8c1e-4d5a-4b6c-9d7e-8f9a0b1c2d3e';
     const spy = mockFetch(200, { created: false, plan: { id, title: 'x', workforce: [] } });
-    await ApiService.savePlanSnapshot({ ...DEFAULT_EXPANSION_PLAN, id, profile: { ...DEFAULT_EXPANSION_PLAN.profile, website: 'n/a' } });
+    await ApiService.savePlanSnapshot({ ...SAMPLE_PLAN, id, profile: { ...SAMPLE_PLAN.profile, website: 'n/a' } });
     expect(JSON.parse(String(spy.mock.calls[0][1]?.body)).company.website).toBeNull();
   });
 });
