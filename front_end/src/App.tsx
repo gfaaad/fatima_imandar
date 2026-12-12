@@ -8,7 +8,6 @@ import { GlobalNavbar } from './components/navigation/GlobalNavbar';
 import './styles/workspace.css';
 import { GlobalFooter } from './components/navigation/GlobalFooter';
 import { LandingPage } from './components/landing/LandingPage';
-import { AIAssistantDrawer } from './components/assistant/AIAssistantDrawer';
 import { SourcesModal } from './components/sources/SourcesModal';
 import { SavedPlansModal } from './components/plans/SavedPlansModal';
 import { InputsRequired } from './components/common/InputsRequired';
@@ -76,7 +75,6 @@ const AppContent: React.FC = () => {
       <GlobalFooter />
 
       {/* Slide-over & Modal Overlays */}
-      <AIAssistantDrawer />
       <SourcesModal />
       <SavedPlansModal />
     </div>

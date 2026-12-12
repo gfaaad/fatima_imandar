@@ -11,7 +11,7 @@ This guide covers only features verified on 12 December 2026 (backend test suite
 | Backend settings | `backend/.env` contains `DATABASE_URL`, `SUPABASE_URL`, `GEMINI_API_KEY` | Values present (never show this file on screen) |
 | Frontend settings | `front_end/.env` contains `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Values present |
 | Sign-in account | Log in once at http://localhost:5173 | Lands on Home |
-| Gemini quota | Ask the AI Advisor one question | Answer text with `[1]`-style citations. If the note says "AI synthesis unavailable", see section 6 |
+| Gemini quota | Ask one question on the **Regulations** page | Answer text with `[1]`-style citations. If the note says "AI synthesis unavailable", see section 6 |
 | Regulatory index | Open **Regulations** and switch between the three countries | Header shows 39 (Singapore), 8 (UAE) and 925 (Germany) indexed passages |
 | Map | **Competitors** → Germany → Munich → Search | Pins and a list appear |
 
@@ -29,7 +29,7 @@ Pre-demo checklist, 10 minutes before:
 
 1. `.\scripts\dev.ps1 -Check` reports both servers healthy and the database ready.
 2. Sign in; close other browser tabs; set zoom to 100 %.
-3. Ask the AI Advisor one warm-up question (this loads the language model so the first live answer is fast).
+3. Ask one warm-up question on the **Regulations** page (this loads the language model so the first live answer is fast).
 4. Run one competitor search (this warms the map cache).
 5. Have the backup material from section 6 open in a second window.
 
@@ -104,8 +104,7 @@ Say: these are real mapped businesses from OpenStreetMap, **not a complete marke
 | Click | Input | Expected | Concept |
 |---|---|---|---|
 | **Regulations** → Germany | "What is the minimum share capital of a GmbH?" | "…no less than 25,000 euros [n]", with the GmbHG section cited | Retrieval-augmented generation: MiniLM embeddings in ChromaDB, Gemini answers only from the retrieved excerpts |
-| **AI Advisor** (top right) | "What is the corporate income tax rate in Germany?" | 15% for periods up to 2027, then 14% (2028), 13%, 12%, 11%, 10% from 2032, citing Corporate Income Tax Act § 23 | Citations are checked against the excerpts actually supplied |
-| AI Advisor | "Why did this country get this score?" | Score /100 with each pillar's contribution | Explanation comes from the scoring engine, not the language model |
+| **Regulations** → Germany | "What is the corporate income tax rate in Germany?" | 15% for periods up to 2027, then 14% (2028), 13%, 12%, 11%, 10% from 2032, citing Corporate Income Tax Act § 23 | Citations are checked against the excerpts actually supplied |
 
 Coverage to state: Singapore 3 documents, UAE 3, Germany 6, all from official sources. Questions outside them are answered "not covered".
 

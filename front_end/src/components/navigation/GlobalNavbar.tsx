@@ -9,7 +9,6 @@ import {
   Menu,
   Scale,
   Search,
-  Sparkles,
   TrendingUp,
   Users,
   X,
@@ -98,7 +97,6 @@ export const GlobalNavbar: React.FC = () => {
     currency,
     setCurrency,
     activePlan,
-    setIsAssistantOpen,
     setIsSourcesOpen,
     setIsSavedPlansOpen,
   } = usePlan();
@@ -419,10 +417,6 @@ export const GlobalNavbar: React.FC = () => {
             ))}
           </select>
 
-          <button type="button" className="anav-cta" onClick={() => setIsAssistantOpen(true)}>
-            <Sparkles size={14} aria-hidden /> <span>AI Advisor</span>
-          </button>
-
           <UserMenu />
 
           <button type="button" ref={hamburgerRef} className="anav-hamburger" aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -473,9 +467,6 @@ export const GlobalNavbar: React.FC = () => {
                   ))}
                 </select>
               </label>
-              <button type="button" className="anav-cta anav-cta--block" onClick={() => { setIsAssistantOpen(true); setMobileOpen(false); }}>
-                <Sparkles size={16} aria-hidden /> AI Advisor
-              </button>
             </div>
           </div>
         </>
